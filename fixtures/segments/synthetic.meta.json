@@ -1,0 +1,24 @@
+{
+  "atmosphere": {
+    "description": "n-1 = 2.9e-4 exp(-z/8.4 km), z in m a.s.l.",
+    "file": null,
+    "sha256": null
+  },
+  "frame": "x north, y west, z up; origin core at observation level, z altitude a.s.l.",
+  "generator": "corsika8-validation 0.1.0",
+  "observation_level_m": 2156.0,
+  "schema": "c8val-segments",
+  "source": {
+    "code_revision": null,
+    "description": "synthetic (c8val segments synth)",
+    "file": null,
+    "sha256": null
+  },
+  "time_zero": "synthetic clock, t = 0 at the first segment of each track",
+  "units": {
+    "energy": "GeV",
+    "length": "m",
+    "time": "ns"
+  },
+  "version": 1
+}

@@ -1,0 +1,97 @@
+{
+  "id": "replay.reference-vs-c7dump-proton1000",
+  "name": "Python CERENK reference against the recorded C7 emission (proton1000 dump)",
+  "stage": 2,
+  "kind": "replay",
+  "description": "Validates the independent Python reference of CERENK on real C7 tracks before it is used on synthetic tracks. Same segments, emission compared by segment and sub-step.",
+  "requires": [
+    "c7dump-proton1000"
+  ],
+  "segments": "c7dump-proton1000",
+  "emitters": [
+    "c7-dump",
+    "reference"
+  ],
+  "commands": [
+    {
+      "name": "convert",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "segments",
+        "convert-c7",
+        "${C8VAL_FIXTURES}/c7dump/proton1000.cerdump.txt",
+        "--out",
+        "{out}/segments"
+      ]
+    },
+    {
+      "name": "reference",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "segments",
+        "reference",
+        "{out}/segments/segments.csv",
+        "--out",
+        "{out}/emission-reference.csv"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "segments",
+        "compare",
+        "{out}/segments/emission-c7.csv",
+        "{out}/emission-reference.csv",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "substep_count_mismatches",
+      "kind": "exact",
+      "expected": 0,
+      "tol": 0,
+      "unit": "segments"
+    },
+    {
+      "metric": "bunch_count_mismatches",
+      "kind": "exact",
+      "expected": 0,
+      "tol": 0,
+      "unit": "segments"
+    },
+    {
+      "metric": "yield_rel_diff_max",
+      "kind": "difference",
+      "tol": 0.01,
+      "unit": "1"
+    },
+    {
+      "metric": "cos_cone_absdiff_max",
+      "kind": "difference",
+      "tol": 1e-06,
+      "unit": "1"
+    },
+    {
+      "metric": "time_absdiff_max_ns",
+      "kind": "difference",
+      "tol": 1e-06,
+      "unit": "ns"
+    },
+    {
+      "metric": "sin2_absdiff_max_near_threshold",
+      "kind": "difference",
+      "tol": 2e-06,
+      "unit": "1"
+    }
+  ]
+}

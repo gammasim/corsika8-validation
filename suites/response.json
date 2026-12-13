@@ -1,0 +1,8 @@
+{
+  "id": "response",
+  "cases": [
+    "../cases/response/legacy-z20-g100.json",
+    "../cases/response/legacy-z20-p1000.json",
+    "../cases/response/legacy-z20-mu20.json"
+  ]
+}

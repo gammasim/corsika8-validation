@@ -1,0 +1,52 @@
+Bootstrap: docker
+From: almalinux:9.6
+
+# CORSIKA8 validation image (port of simulation-containers/packages/corsika8/Dockerfile).
+# Sources are staged by build-corsika8.sh at a pinned commit under {{ STAGE }}.
+# Run layout: /opt/corsika8/bin/c8_air_shower; data in /opt/corsika8/share/corsika/data
+# (symlinked as /opt/corsika8/share/data). Bind a writable PROPOSAL table cache over
+# /opt/corsika8/share/corsika/data/PROPOSAL.
+
+%files
+    {{ STAGE }}/corsika8 /workdir/corsika
+    {{ STAGE }}/corsika_revision /opt/corsika8-src-revision
+
+%post
+    set -eu
+    dnf install -y --setopt=tsflags=nodocs binutils cmake findutils gcc gcc-c++ gcc-gfortran \
+        make patch perl perl-core rsync tar git python3.12 python3.12-pip
+    dnf clean all
+    python3.12 -m venv /opt/venv
+    /opt/venv/bin/pip install --no-cache-dir "conan>=2.20.0,<3" "particle==0.25.1" hepunits "numpy==2.1.3"
+    /opt/venv/bin/pip freeze > /opt/pip-freeze-build.txt
+    export PATH=/opt/venv/bin:$PATH CONAN_HOME=/opt/conan2
+    conan profile detect --force
+    sed -i -e 's/^compiler\.cppstd=.*/compiler.cppstd=gnu17/' \
+           -e 's/^compiler\.libcxx=.*/compiler.libcxx=libstdc++11/' "$CONAN_HOME/profiles/default"
+    conan install /workdir/corsika --output-folder=/workdir/corsika-conan --build=missing \
+        -c "tools.build:jobs={{ JOBS }}" --settings=build_type=Release
+    cp -a /workdir/corsika-conan /workdir/corsika/conan_cmake
+    cmake -S /workdir/corsika -B /workdir/corsika-build \
+        -D CONAN_CMAKE_DIR=/workdir/corsika/conan_cmake \
+        -D CMAKE_TOOLCHAIN_FILE=/workdir/corsika/conan_cmake/conan_toolchain.cmake \
+        -D CMAKE_POLICY_DEFAULT_CMP0091=NEW -D CMAKE_BUILD_TYPE=Release -D WITH_FLUKA=OFF \
+        -D CMAKE_INSTALL_PREFIX=/opt/corsika8
+    cmake --build /workdir/corsika-build --parallel {{ JOBS }}
+    # KEEP_BUILD=1: also build the module tests (needed for the replay drivers) and keep the tree
+    if [ "{{ KEEP_BUILD }}" = "1" ]; then cmake --build /workdir/corsika-build --target testModules --parallel {{ JOBS }}; fi
+    cmake --install /workdir/corsika-build
+    mkdir -p /opt/corsika8/lib/corsika
+    ldd /opt/corsika8/bin/c8_air_shower | awk '/\.conan2|conan2/ {print $3}' | xargs -r -I{} cp -L {} /opt/corsika8/lib/corsika/
+    ! ldd /opt/corsika8/bin/c8_air_shower | grep "not found"
+    ln -sfn /opt/corsika8/share/corsika/data /opt/corsika8/share/data
+    { echo "corsika8_revision: \"$(cat /opt/corsika8-src-revision)\""; \
+      echo "corsika8_branch: \"{{ BRANCH }}\""; } > /opt/corsika8/build_opts.yml
+    if [ "{{ KEEP_BUILD }}" != "1" ]; then rm -rf /workdir/corsika-build /workdir/corsika-conan /opt/conan2/p; fi
+
+%environment
+    export PATH=/opt/corsika8/bin:/opt/venv/bin:$PATH
+    export CORSIKA_DATA=/opt/corsika8/share/corsika/data
+    export LD_LIBRARY_PATH=/opt/corsika8/lib/corsika:${LD_LIBRARY_PATH:-}
+
+%labels
+    org.gammasim.corsika8-validation.image corsika8

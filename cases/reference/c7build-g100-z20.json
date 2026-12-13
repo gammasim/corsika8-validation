@@ -1,0 +1,153 @@
+{
+  "id": "reference.c7build-g100-z20",
+  "name": "C7 7.8050 optimised (AVX2) against generic build, gamma 100 GeV, 20 deg",
+  "stage": 1,
+  "kind": "shower",
+  "description": "Decides whether the optimised production build may replace the generic build for the grid. Assumption: density within +-3 % and mean time within +-0.1 ns per radial bin (plan gives no tolerance). Reference code c7-generic, test code c7 (AVX2).",
+  "requires": [],
+  "inputs": {
+    "mode": "legacy"
+  },
+  "primary": "gamma",
+  "energy_gev": 100,
+  "zenith_deg": 20,
+  "azimuth_deg": 0,
+  "start": {
+    "mode": "fixed_height",
+    "height_m": 25000
+  },
+  "showers": 1000,
+  "block_size": 100,
+  "telescopes": {
+    "x_m": [
+      0,
+      50,
+      100,
+      150,
+      200,
+      300,
+      -100
+    ],
+    "y_m": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "z_m": 12.5,
+    "radius_m": 12.5
+  },
+  "reuse": {
+    "n": 1,
+    "radius_m": 0
+  },
+  "overrides": {},
+  "analysis": {
+    "radial_edges_m": [
+      0,
+      75,
+      125,
+      175,
+      250,
+      300,
+      350
+    ],
+    "azimuth_bins": 1
+  },
+  "commands": [
+    {
+      "name": "merge",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "merge",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/merged",
+        "--codes",
+        "c7-generic",
+        "c7"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "compare",
+        "--case",
+        "{case}",
+        "--c7",
+        "{out}/merged/summary.parquet",
+        "--c8",
+        "{out}/merged/summary.parquet",
+        "--ref-code",
+        "c7-generic",
+        "--test-code",
+        "c7",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "showers_ref",
+      "kind": "exact",
+      "expected": 1000,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "showers_test",
+      "kind": "exact",
+      "expected": 1000,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "density_ratio",
+      "select": {
+        "r_min_m": 0
+      },
+      "kind": "ratio",
+      "tol": 0.03,
+      "unit": "1"
+    },
+    {
+      "metric": "t_mean_diff_ns",
+      "select": {
+        "r_min_m": 0
+      },
+      "kind": "difference",
+      "tol": 0.1,
+      "unit": "ns"
+    },
+    {
+      "metric": "xmax_diff_gcm2",
+      "kind": "difference",
+      "tol": 5.0,
+      "unit": "g/cm2"
+    }
+  ],
+  "record": [
+    {
+      "metric": "density_ratio"
+    },
+    {
+      "metric": "t_mean_diff_ns"
+    },
+    {
+      "metric": "light_ratio"
+    },
+    {
+      "metric": "xmax_diff_gcm2"
+    }
+  ]
+}

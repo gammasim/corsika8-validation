@@ -1,0 +1,171 @@
+{
+  "id": "shower.legacy-z40-az0-g100",
+  "name": "gamma 100 GeV, 40 deg, azimuth 0 deg, legacy inputs",
+  "stage": 3,
+  "kind": "shower",
+  "description": "Grid expansion in zenith and azimuth (offset signs, time origin).",
+  "requires": [],
+  "inputs": {
+    "mode": "legacy"
+  },
+  "primary": "gamma",
+  "energy_gev": 100,
+  "zenith_deg": 40,
+  "azimuth_deg": 0,
+  "start": {
+    "mode": "fixed_height",
+    "height_m": 25000
+  },
+  "showers": 1000,
+  "block_size": 50,
+  "telescopes": {
+    "x_m": [
+      0,
+      50,
+      100,
+      150,
+      200,
+      300,
+      -100
+    ],
+    "y_m": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "z_m": 12.5,
+    "radius_m": 12.5
+  },
+  "reuse": {
+    "n": 1,
+    "radius_m": 0
+  },
+  "overrides": {},
+  "analysis": {
+    "radial_edges_m": [
+      0,
+      75,
+      125,
+      175,
+      250,
+      300,
+      350
+    ],
+    "azimuth_bins": 1
+  },
+  "commands": [
+    {
+      "name": "merge",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "merge",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/merged",
+        "--codes",
+        "c7",
+        "c8"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "compare",
+        "--case",
+        "{case}",
+        "--c7",
+        "{out}/merged/summary.parquet",
+        "--c8",
+        "{out}/merged/summary.parquet",
+        "--ref-code",
+        "c7",
+        "--test-code",
+        "c8",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "showers_ref",
+      "kind": "exact",
+      "expected": 1000,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "showers_test",
+      "kind": "exact",
+      "expected": 1000,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "density_ratio",
+      "select": {
+        "r_max_m": 300
+      },
+      "kind": "ratio",
+      "tol": 0.05,
+      "unit": "1"
+    },
+    {
+      "metric": "density_ratio",
+      "select": {
+        "r_min_m": 300
+      },
+      "kind": "ratio",
+      "tol": 0.1,
+      "unit": "1"
+    },
+    {
+      "metric": "t_mean_diff_ns",
+      "select": {
+        "r_max_m": 300
+      },
+      "kind": "difference",
+      "tol": 0.1,
+      "unit": "ns"
+    },
+    {
+      "metric": "t_rms_ratio",
+      "select": {
+        "r_max_m": 300
+      },
+      "kind": "ratio",
+      "tol": 0.05,
+      "unit": "1"
+    },
+    {
+      "metric": "xmax_diff_gcm2",
+      "kind": "difference",
+      "tol": 5.0,
+      "unit": "g/cm2"
+    }
+  ],
+  "record": [
+    {
+      "metric": "density_ratio"
+    },
+    {
+      "metric": "t_mean_diff_ns"
+    },
+    {
+      "metric": "light_ratio"
+    },
+    {
+      "metric": "xmax_diff_gcm2"
+    }
+  ]
+}

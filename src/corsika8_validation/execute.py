@@ -1,0 +1,361 @@
+"""Run one seed block of one code in its Apptainer image (local, or the two job stages).
+
+Layout: ``$C8VAL_RAW/<revision>/<case_id>/<code>/block-NNN/``. The block directory holds the
+card or argv, the copied atmosphere, ``apptainer.nul`` (the apptainer arguments, NUL
+separated, for the job script), ``run.log``, ``provenance.json`` and ``summary.parquet``.
+
+Stages: ``all`` (local: prepare, run with os.wait4 timing, finish); ``prepare`` and
+``finish`` (used by containers/htcondor/block.sh: the code image is run by the job shell,
+the analysis image does prepare and finish, so no apptainer runs inside a container).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .cards import (
+    C7_CARD_NAME,
+    C7_TABLES_DIR,
+    C8_PROPOSAL_DIR,
+    C7_ATMOSPHERE_WORKSPACE,
+    BlockInputs,
+    ConfigError,
+    UnmatchedConfig,
+    build_block,
+    find_case,
+    load_case,
+)
+
+REPO = Path(__file__).resolve().parents[2]
+DEFAULT_IMAGES = "/lustre/fs24/group/cta/users/maierg/corsika8/images"
+DEFAULT_RAW = "/lustre/fs24/group/cta/users/maierg/corsika8/raw"
+# image file per code, relative to C8VAL_IMAGES (used when containers/images.json has no entry)
+IMAGE_FILES = {
+    "c7": "corsika7-avx2-509b9ffa.sif",
+    "c7-opt": "corsika7-avx2-509b9ffa.sif",
+    "c7-generic": "corsika7-generic-509b9ffa.sif",
+    "c8": "corsika8-347765a9.sif",
+}
+ANALYSIS_IMAGE = "analysis.sif"
+PROVENANCE = "provenance.json"
+SUMMARY = "summary.parquet"
+APPTAINER_NUL = "apptainer.nul"
+TIMING = "timing.txt"
+RUN_LOG = "run.log"
+
+
+class ExecuteError(RuntimeError):
+    """Execution failure or refused action (exit status ERROR)."""
+
+
+@dataclass(frozen=True)
+class Env:
+    repo: Path
+    workspace: Path
+    images: Path
+    raw: Path
+    tables: Path
+    proposal: Path
+
+    @classmethod
+    def from_environ(cls) -> "Env":
+        raw = Path(os.environ.get("C8VAL_RAW", DEFAULT_RAW))
+        workspace = Path(os.environ.get("C8VAL_WORKSPACE", REPO.parent))
+        return cls(
+            repo=REPO,
+            workspace=workspace,
+            images=Path(os.environ.get("C8VAL_IMAGES", DEFAULT_IMAGES)),
+            raw=raw,
+            tables=Path(os.environ.get(
+                "C8VAL_TABLES", str(workspace / ".." / ".." / "corsika7-interaction-tables" / "interaction-tables"))),
+            proposal=Path(os.environ.get("C8VAL_PROPOSAL", str(raw / ".." / "proposal-tables"))),
+        )
+
+
+def family_of(code: str) -> str:
+    return "c8" if code == "c8" else "c7"
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def now_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+# ---- images -------------------------------------------------------------------------
+def load_images(env: Env) -> dict:
+    """Image sets by revision: ``revisions`` of containers/images.json,
+    {revision: {code: {"path", "sha256", "source_revisions"}}}. The ``images`` block of the same
+    file (flat keys for case requirements) is not used here."""
+    path = env.repo / "containers" / "images.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text())
+    return data.get("revisions", data)
+
+
+def resolve_revision(env: Env, revision: str | None) -> str:
+    if revision:
+        return revision
+    images = load_images(env)
+    if not images:
+        raise ExecuteError("no --revision given and containers/images.json is missing")
+    return list(images)[-1]  # the newest entry is the last one
+
+
+def image_info(env: Env, revision: str, code: str) -> dict:
+    entry = load_images(env).get(revision, {}).get(code, {})
+    path = Path(entry["path"]) if "path" in entry else env.images / IMAGE_FILES.get(code, f"{code}.sif")
+    if not path.is_absolute():
+        path = env.images / path
+    if not path.is_file():
+        raise ExecuteError(f"image for {code} not found: {path}")
+    sha = entry.get("sha256") or sha256_file(path)  # computed, not cached, when missing
+    return {"key": code, "file": str(path), "sha256": sha,
+            "source_revisions": entry.get("source_revisions", {})}
+
+
+# ---- paths and provenance -----------------------------------------------------------
+def block_dir(env: Env, revision: str, case_id: str, code: str, block: int) -> Path:
+    return env.raw / revision / case_id / code / f"block-{block:03d}"
+
+
+def read_provenance(bd: Path) -> dict | None:
+    p = bd / PROVENANCE
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def is_done(bd: Path) -> bool:
+    prov = read_provenance(bd)
+    return bool(prov and prov.get("status") == "done" and (bd / SUMMARY).exists())
+
+
+def write_provenance(bd: Path, data: dict) -> None:
+    tmp = bd / (PROVENANCE + ".tmp")
+    tmp.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+    os.replace(tmp, bd / PROVENANCE)
+
+
+# ---- prepare ------------------------------------------------------------------------
+@dataclass
+class Plan:
+    case_id: str
+    code: str
+    block: int
+    revision: str
+    block_dir: Path
+    inputs: BlockInputs
+    image: dict
+    apptainer_args: list[str]
+    resolved: dict | None = None  # {"path", "sha256"} in site mode
+
+
+def apptainer_args(env: Env, inputs: BlockInputs, bd: Path, image: str) -> list[str]:
+    """``apptainer`` arguments (without the program name) that run the code for one block."""
+    binds = [f"{bd}:{bd}"]
+    if inputs.family == "c7":
+        binds.append(f"{env.tables}:{C7_TABLES_DIR.rstrip('/')}:ro")
+        cmd = ["bash", "-c", f"exec {inputs.binary} < {C7_CARD_NAME}"]
+    else:
+        binds.append(f"{env.proposal}:{C8_PROPOSAL_DIR}")
+        cmd = [inputs.binary, *inputs.argv]
+    args = ["exec", "--cleanenv"]
+    for b in binds:
+        args += ["--bind", b]
+    return args + ["--pwd", str(bd), image, *cmd]
+
+
+def prepare(case: dict, code: str, block: int, *, env: Env, revision: str,
+            bd: Path | None = None, resolved_path: Path | None = None) -> Plan:
+    """Write the block inputs and a provenance stub (status ``prepared``); nothing is run."""
+    resolved = None
+    if resolved_path is not None:
+        resolved = json.loads(Path(resolved_path).read_text())
+    inputs = build_block(case, code, block, resolved=resolved)
+    image = image_info(env, revision, code)
+    bd = bd or block_dir(env, revision, case["id"], code, block)
+    if bd.exists():
+        if is_done(bd):
+            raise ExecuteError(f"{bd} is done; use --force to overwrite")
+        shutil.rmtree(bd)  # incomplete block: start again
+    bd.mkdir(parents=True)
+    if inputs.card is not None:
+        (bd / C7_CARD_NAME).write_text(inputs.card)
+    if inputs.atmosphere_name is not None:
+        src = Path(inputs.atmosphere_source) if inputs.atmosphere_source else env.workspace / C7_ATMOSPHERE_WORKSPACE
+        if not src.is_file():
+            raise UnmatchedConfig(f"atmosphere file missing: {src}")
+        shutil.copyfile(src, bd / inputs.atmosphere_name)
+        atm = {"file": str(src), "sha256": sha256_file(src)}
+    else:
+        atm = None
+    res = None
+    if resolved_path is not None:
+        res = {"path": str(resolved_path), "sha256": sha256_file(Path(resolved_path))}
+    args = apptainer_args(env, inputs, bd, image["file"])
+    (bd / APPTAINER_NUL).write_bytes(b"\0".join(a.encode() for a in args) + b"\0")
+    prov = {
+        "case_id": case["id"], "code": code, "family": inputs.family, "block": block,
+        "revision": revision, "seed": inputs.seed,
+        "shower_ids": [inputs.shower_ids.start, inputs.shower_ids.stop],
+        "image": image, "binary": inputs.binary,
+        "argv": inputs.argv, "card": (
+            {"name": C7_CARD_NAME, "sha256": hashlib.sha256(inputs.card.encode()).hexdigest()}
+            if inputs.card is not None else None),
+        "atmosphere": atm, "resolved_inputs": res,
+        "overrides": inputs.overrides, "c7_time_shift_ns": inputs.time_shift_ns,
+        "start_mode": inputs.start_mode, "apptainer_argv": ["apptainer", *args],
+        "status": "prepared", "prepared_time": now_iso(),
+    }
+    write_provenance(bd, prov)
+    return Plan(case["id"], code, block, revision, bd, inputs, image, args, res)
+
+
+# ---- run ----------------------------------------------------------------------------
+def run_wait(args: list[str], cwd: Path, log: Path) -> tuple[int, float, float]:
+    """Run apptainer; returns (exit code, wall s, CPU s) from the child's rusage (os.wait4)."""
+    t0 = time.time()
+    with open(log, "ab") as out:
+        proc = subprocess.Popen(["apptainer", *args], cwd=cwd, stdin=subprocess.DEVNULL,
+                                stdout=out, stderr=subprocess.STDOUT)
+        _, status, ru = os.wait4(proc.pid, 0)
+    wall = time.time() - t0
+    proc.returncode = os.waitstatus_to_exitcode(status)
+    return proc.returncode, wall, ru.ru_utime + ru.ru_stime
+
+
+def read_timing(path: Path) -> tuple[float, float]:
+    """Parse the bash ``time`` report written as TIMEFORMAT='%R %U %S' (real user sys)."""
+    fields = path.read_text().split()
+    wall, user, sys_ = (float(v) for v in fields[-3:])
+    return wall, user + sys_
+
+
+def summarize(env: Env, plan_bd: Path, code: str, case_id: str, block: int) -> bool:
+    cmd = [sys.executable, "-m", "corsika8_validation", "summarize", "--code", code,
+           "--run-dir", str(plan_bd), "--case", case_id, "--block", str(block),
+           "--out", str(plan_bd)]
+    pp = str(env.repo / "src") + os.pathsep + os.environ.get("PYTHONPATH", "")
+    rc = subprocess.run(cmd, env={**os.environ, "PYTHONPATH": pp}).returncode
+    return rc == 0 and (plan_bd / SUMMARY).exists()
+
+
+def finish(env: Env, plan: Plan, *, exit_code: int, wall_s: float, cpu_s: float,
+           start: str, end: str) -> str:
+    """Write the final provenance, summarize, set status; returns the status."""
+    bd = plan.block_dir
+    prov = read_provenance(bd) or {}
+    ok = exit_code == 0 and summarize(env, bd, plan.code, plan.case_id, plan.block)
+    prov.update({"start_time": start, "end_time": end, "host": socket.gethostname(),
+                 "wall_s": round(wall_s, 3), "cpu_s": round(cpu_s, 3),
+                 "exit_code": exit_code, "status": "done" if ok else "failed"})
+    write_provenance(bd, prov)
+    return prov["status"]
+
+
+def run_local(env: Env, plan: Plan) -> tuple[int, float, float, str, str]:
+    start = now_iso()
+    rc, wall, cpu = run_wait(plan.apptainer_args, plan.block_dir, plan.block_dir / RUN_LOG)
+    return rc, wall, cpu, start, now_iso()
+
+
+def execute_block(case: dict, code: str, block: int, *, env: Env, revision: str,
+                  force: bool = False, verify_repeat: bool = False,
+                  resolved_path: Path | None = None) -> dict:
+    """Run one block locally. Returns a result dict (status and, with verify, the comparison)."""
+    if shutil.which("apptainer") is None:
+        raise ExecuteError("apptainer not found on PATH")
+    bd = block_dir(env, revision, case["id"], code, block)
+    if verify_repeat:
+        if not is_done(bd):
+            raise ExecuteError(f"{bd} is not done: --verify-repeat needs a done block")
+        tmp_parent = bd.parent
+        tmp = Path(tempfile.mkdtemp(prefix=f".verify-block-{block:03d}-", dir=tmp_parent))
+        plan = prepare(case, code, block, env=env, revision=revision, bd=tmp, resolved_path=resolved_path)
+        rc, wall, cpu, start, end = run_local(env, plan)
+        status = finish(env, plan, exit_code=rc, wall_s=wall, cpu_s=cpu, start=start, end=end)
+        orig, new = bd / SUMMARY, tmp / SUMMARY
+        same = status == "done" and orig.exists() and new.exists() and sha256_file(orig) == sha256_file(new)
+        if same:
+            shutil.rmtree(tmp)
+        return {"block_dir": str(bd), "repeat_dir": str(tmp), "status": status,
+                "bit_identical": same, "wall_s": wall, "cpu_s": cpu}
+    if is_done(bd):
+        if not force:
+            raise ExecuteError(f"{bd} is done; use --force to overwrite")
+        shutil.rmtree(bd)
+    plan = prepare(case, code, block, env=env, revision=revision, resolved_path=resolved_path)
+    rc, wall, cpu, start, end = run_local(env, plan)
+    status = finish(env, plan, exit_code=rc, wall_s=wall, cpu_s=cpu, start=start, end=end)
+    return {"block_dir": str(bd), "status": status, "exit_code": rc, "wall_s": wall, "cpu_s": cpu}
+
+
+# ---- CLI ----------------------------------------------------------------------------
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="c8val execute", description="Run one seed block.")
+    ap.add_argument("--case", required=True, help="case file or case id")
+    ap.add_argument("--code", required=True, choices=["c7", "c7-generic", "c7-opt", "c8"])
+    ap.add_argument("--block", required=True, type=int)
+    ap.add_argument("--revision", default=None)
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--verify-repeat", action="store_true")
+    ap.add_argument("--stage", choices=["all", "prepare", "finish"], default="all",
+                    help="prepare/finish are the job-side stages (see containers/htcondor/block.sh)")
+    ap.add_argument("--resolved-inputs", default=None)
+    ap.add_argument("--exit-code", type=int, default=None, help="finish: exit status of the code run")
+    ap.add_argument("--timing", default=None, help="finish: bash time report of the code run")
+    args = ap.parse_args(argv)
+    env = Env.from_environ()
+    try:
+        case = load_case(find_case(args.case, env.repo / "cases"))
+        revision = resolve_revision(env, args.revision)
+        resolved = Path(args.resolved_inputs) if args.resolved_inputs else None
+        if args.stage == "prepare":
+            plan = prepare(case, args.code, args.block, env=env, revision=revision, resolved_path=resolved)
+            print(plan.block_dir)
+            return 0
+        if args.stage == "finish":
+            if args.exit_code is None or args.timing is None:
+                raise ExecuteError("finish needs --exit-code and --timing")
+            bd = block_dir(env, revision, case["id"], args.code, args.block)
+            wall, cpu = read_timing(Path(args.timing))
+            prov = read_provenance(bd)
+            if prov is None:
+                raise ExecuteError(f"{bd} has no provenance (run prepare first)")
+            plan = Plan(case["id"], args.code, args.block, revision, bd, None, prov["image"], [])
+            now = now_iso()
+            status = finish(env, plan, exit_code=args.exit_code, wall_s=wall, cpu_s=cpu,
+                            start=prov.get("prepared_time", now), end=now)
+            print(f"status {status}: {bd}")
+            return 0 if status == "done" else 1
+        result = execute_block(case, args.code, args.block, env=env, revision=revision,
+                               force=args.force, verify_repeat=args.verify_repeat,
+                               resolved_path=resolved)
+    except UnmatchedConfig as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 3
+    except (ConfigError, ExecuteError) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=1))
+    if args.verify_repeat:
+        return 0 if result["bit_identical"] else 1
+    return 0 if result["status"] == "done" else 2

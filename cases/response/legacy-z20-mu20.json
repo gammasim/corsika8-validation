@@ -1,0 +1,45 @@
+{
+  "id": "response.legacy-z20-mu20",
+  "name": "Telescope response with obdeect: legacy-z20-mu20",
+  "stage": 4,
+  "kind": "response",
+  "description": "C7 (stream from-corsika) and C8 (stream from-corsika8) photons through identical obdeect optics and camera models, same wavelength sampling. Hillas size, width and length within 2 %, trigger rate within 5 %. The response pipeline (c8val response) is not implemented yet.",
+  "requires": [
+    "obdeect-from-corsika8",
+    "c8val-response"
+  ],
+  "samples": [
+    "shower.legacy-z20-mu20"
+  ],
+  "obdeect": {
+    "telescope": "LSTN-01",
+    "model_version": "8.0.0"
+  },
+  "commands": [],
+  "gates": [
+    {
+      "metric": "hillas_size_ratio",
+      "kind": "ratio",
+      "tol": 0.02,
+      "unit": "1"
+    },
+    {
+      "metric": "hillas_width_ratio",
+      "kind": "ratio",
+      "tol": 0.02,
+      "unit": "1"
+    },
+    {
+      "metric": "hillas_length_ratio",
+      "kind": "ratio",
+      "tol": 0.02,
+      "unit": "1"
+    },
+    {
+      "metric": "trigger_rate_ratio",
+      "kind": "ratio",
+      "tol": 0.05,
+      "unit": "1"
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "id": "shower.legacy-z20-p1000",
+  "name": "proton 1000 GeV, 20 deg, legacy inputs, fixed start",
+  "stage": 3,
+  "kind": "shower",
+  "description": "Diagnostic comparison with legacy inputs (atmprof1, 2156 m, 50 uT along +x, IACT impact correction off). Protons: EPOS-LHC-R + UrQMD, transition 79.4328 GeV in both codes.",
+  "requires": [],
+  "inputs": {
+    "mode": "legacy"
+  },
+  "primary": "proton",
+  "energy_gev": 1000,
+  "zenith_deg": 20,
+  "azimuth_deg": 0,
+  "start": {
+    "mode": "fixed_height",
+    "height_m": 25000
+  },
+  "showers": 200,
+  "block_size": 20,
+  "telescopes": {
+    "x_m": [
+      0,
+      50,
+      100,
+      150,
+      200,
+      300,
+      -100
+    ],
+    "y_m": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "z_m": 12.5,
+    "radius_m": 12.5
+  },
+  "reuse": {
+    "n": 1,
+    "radius_m": 0
+  },
+  "overrides": {},
+  "analysis": {
+    "radial_edges_m": [
+      0,
+      75,
+      125,
+      175,
+      250,
+      300,
+      350
+    ],
+    "azimuth_bins": 1
+  },
+  "commands": [
+    {
+      "name": "merge",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "merge",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/merged",
+        "--codes",
+        "c7",
+        "c8"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "compare",
+        "--case",
+        "{case}",
+        "--c7",
+        "{out}/merged/summary.parquet",
+        "--c8",
+        "{out}/merged/summary.parquet",
+        "--ref-code",
+        "c7",
+        "--test-code",
+        "c8",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "showers_ref",
+      "kind": "exact",
+      "expected": 200,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "showers_test",
+      "kind": "exact",
+      "expected": 200,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "density_ratio",
+      "select": {
+        "r_min_m": 0
+      },
+      "kind": "ratio",
+      "tol": 0.1,
+      "unit": "1"
+    },
+    {
+      "metric": "t_mean_diff_ns",
+      "select": {
+        "r_min_m": 0
+      },
+      "kind": "difference",
+      "tol": 0.5,
+      "unit": "ns"
+    }
+  ],
+  "record": [
+    {
+      "metric": "density_ratio"
+    },
+    {
+      "metric": "t_mean_diff_ns"
+    },
+    {
+      "metric": "light_ratio"
+    },
+    {
+      "metric": "xmax_diff_gcm2"
+    }
+  ]
+}

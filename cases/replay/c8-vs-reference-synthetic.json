@@ -1,0 +1,85 @@
+{
+  "id": "replay.c8-vs-reference-synthetic",
+  "name": "C8 emission against the Python CERENK reference on synthetic segments",
+  "stage": 2,
+  "kind": "replay",
+  "description": "e+-, mu+-, protons, threshold crossings and long bending steps from fixtures/segments.",
+  "requires": [
+    "c8-dev",
+    "c8-segment-replay"
+  ],
+  "segments": "fixtures/segments/synthetic.csv",
+  "emitters": [
+    "reference",
+    "c8"
+  ],
+  "commands": [
+    {
+      "name": "reference",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "segments",
+        "reference",
+        "{repo}/fixtures/segments/synthetic.csv",
+        "--out",
+        "{out}/emission-reference.csv"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "segments",
+        "compare",
+        "{out}/emission-reference.csv",
+        "${C8VAL_FIXTURES}/c8replay/synthetic-emission-c8.csv",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "substep_count_mismatches",
+      "kind": "exact",
+      "expected": 0,
+      "tol": 0,
+      "unit": "segments"
+    },
+    {
+      "metric": "bunch_count_mismatches",
+      "kind": "exact",
+      "expected": 0,
+      "tol": 0,
+      "unit": "segments"
+    },
+    {
+      "metric": "yield_rel_diff_max",
+      "kind": "difference",
+      "tol": 0.01,
+      "unit": "1"
+    },
+    {
+      "metric": "cos_cone_absdiff_max",
+      "kind": "difference",
+      "tol": 1e-06,
+      "unit": "1"
+    },
+    {
+      "metric": "time_absdiff_max_ns",
+      "kind": "difference",
+      "tol": 1e-06,
+      "unit": "ns"
+    },
+    {
+      "metric": "sin2_absdiff_max_near_threshold",
+      "kind": "difference",
+      "tol": 2e-06,
+      "unit": "1"
+    }
+  ]
+}

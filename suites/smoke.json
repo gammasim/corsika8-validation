@@ -1,0 +1,6 @@
+{
+  "id": "smoke",
+  "cases": [
+    "../cases/reference/smoke-g100-z20.json"
+  ]
+}

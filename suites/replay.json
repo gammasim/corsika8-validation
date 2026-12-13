@@ -1,0 +1,10 @@
+{
+  "id": "replay",
+  "cases": [
+    "../cases/replay/reference-vs-c7dump-gamma100.json",
+    "../cases/replay/c8-vs-c7dump-gamma100.json",
+    "../cases/replay/reference-vs-c7dump-proton1000.json",
+    "../cases/replay/c8-vs-c7dump-proton1000.json",
+    "../cases/replay/c8-vs-reference-synthetic.json"
+  ]
+}

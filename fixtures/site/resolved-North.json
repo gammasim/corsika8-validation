@@ -1,0 +1,205 @@
+{
+  "arrang_deg": {
+    "source": "model_parameters/OBS-North/geomag_rotation/geomag_rotation-2.0.0.json",
+    "unit": "deg",
+    "value": -4.3167
+  },
+  "atmosphere": {
+    "c7_file": "atmospheric_profile-1.0.0.dat",
+    "format": "ECSV (altitude km, density, thickness g/cm2, refractive_index, ...)",
+    "sha256": "e360f3e0d0eb970e4f437935bbc9a75173638521dd597c61d3d23ac9aa02769f",
+    "source": "model_parameters/OBS-North/atmospheric_profile/atmospheric_profile-1.0.0.ecsv"
+  },
+  "cersiz": {
+    "source": "model_parameters/global/corsika_cherenkov_photon_bunch_size/corsika_cherenkov_photon_bunch_size-1.0.0.json",
+    "unit": null,
+    "value": 5.0
+  },
+  "cwavlg_nm": {
+    "source": "model_parameters/global/corsika_cherenkov_photon_wavelength_range/corsika_cherenkov_photon_wavelength_range-1.0.0.json",
+    "unit": "nm",
+    "value": [
+      240.0,
+      1000.0
+    ]
+  },
+  "ecuts_gev": {
+    "source": "model_parameters/global/corsika_particle_kinetic_energy_cutoff/corsika_particle_kinetic_energy_cutoff-1.0.0.json",
+    "unit": "GeV",
+    "value": [
+      0.3,
+      0.1,
+      0.02,
+      0.02
+    ]
+  },
+  "energy_limits_gev": {
+    "source": "not a model parameter: set per case (C7 ERANGE, C8 --energy_range)",
+    "unit": "GeV",
+    "value": null
+  },
+  "instrument": "OBS-North",
+  "layout": {
+    "default": true,
+    "elements": [
+      "LSTN-01"
+    ],
+    "name": "LSTN-01",
+    "source": "model_parameters/OBS-North/array_layouts/array_layouts-3.0.0.json"
+  },
+  "longi_step_gcm2": {
+    "source": "model_parameters/global/corsika_longitudinal_shower_development/corsika_longitudinal_shower_development-1.0.0.json",
+    "unit": "g/cm2",
+    "value": 20.0
+  },
+  "magnetic_field": {
+    "bx_north_ut": {
+      "source": "model_parameters/OBS-North/geomag_horizontal/geomag_horizontal-2.0.0.json",
+      "unit": "uT",
+      "value": 30.909
+    },
+    "bz_down_ut": {
+      "source": "model_parameters/OBS-North/geomag_vertical/geomag_vertical-2.0.0.json",
+      "unit": "uT",
+      "value": 23.409
+    },
+    "bz_up_ut": {
+      "source": "derived: -bz_down_ut",
+      "unit": "uT",
+      "value": -23.409
+    },
+    "convention": "bx_north_ut: horizontal, along C7 x (magnetic north). bz_down_ut: vertical, positive downwards (CORSIKA7 MAGNET BZ). bz_up_ut = -bz_down_ut (z up)."
+  },
+  "max_bunches": {
+    "source": "model_parameters/global/corsika_iact_max_bunches/corsika_iact_max_bunches-1.0.0.json",
+    "unit": null,
+    "value": 1000000
+  },
+  "model_version": "8.0.0",
+  "models_commit": "f7c1df06b087d503ac39ed0e37796e1f3ae8c69a",
+  "models_dir": "/cephfs/users/maierg/CTA/simpipe/202612/corsika8-cherenkov/simulation-models/simulation-models",
+  "models_dirty": null,
+  "observation_level_m": {
+    "source": "model_parameters/OBS-North/corsika_observation_level/corsika_observation_level-2.0.0.json",
+    "unit": "m",
+    "value": 2156.0
+  },
+  "reference_point_altitude_m": {
+    "source": "model_parameters/OBS-North/reference_point_altitude/reference_point_altitude-1.0.0.json",
+    "unit": "m",
+    "value": 2177.0
+  },
+  "schema": "c8val-resolved-inputs",
+  "schema_version": 1,
+  "site": "North",
+  "starting_grammage_gcm2": {
+    "source": "model_parameters/global/corsika_starting_grammage/corsika_starting_grammage-1.0.2.json",
+    "unit": "g/cm2",
+    "value": [
+      {
+        "instrument": "LSTN-design",
+        "primary_particle": "muon+",
+        "value": 580.0
+      },
+      {
+        "instrument": "LSTN-design",
+        "primary_particle": "muon-",
+        "value": 580.0
+      },
+      {
+        "instrument": "LSTN-design",
+        "primary_particle": "default",
+        "value": 0.0
+      },
+      {
+        "instrument": "MSTx-NectarCam",
+        "primary_particle": "muon+",
+        "value": 683.0
+      },
+      {
+        "instrument": "MSTx-NectarCam",
+        "primary_particle": "muon-",
+        "value": 683.0
+      },
+      {
+        "instrument": "MSTx-NectarCam",
+        "primary_particle": "default",
+        "value": 0.0
+      },
+      {
+        "instrument": "LSTS-design",
+        "primary_particle": "muon+",
+        "value": 580.0
+      },
+      {
+        "instrument": "LSTS-design",
+        "primary_particle": "muon-",
+        "value": 580.0
+      },
+      {
+        "instrument": "LSTS-design",
+        "primary_particle": "default",
+        "value": 0.0
+      },
+      {
+        "instrument": "MSTx-FlashCam",
+        "primary_particle": "muon+",
+        "value": 683.0
+      },
+      {
+        "instrument": "MSTx-FlashCam",
+        "primary_particle": "muon-",
+        "value": 683.0
+      },
+      {
+        "instrument": "MSTx-FlashCam",
+        "primary_particle": "default",
+        "value": 0.0
+      },
+      {
+        "instrument": "SSTS-design",
+        "primary_particle": "muon+",
+        "value": 760.0
+      },
+      {
+        "instrument": "SSTS-design",
+        "primary_particle": "muon-",
+        "value": 760.0
+      },
+      {
+        "instrument": "SSTS-design",
+        "primary_particle": "default",
+        "value": 0.0
+      },
+      {
+        "instrument": "SCTS-design",
+        "primary_particle": "muon+",
+        "value": 683.0
+      },
+      {
+        "instrument": "SCTS-design",
+        "primary_particle": "muon-",
+        "value": 683.0
+      },
+      {
+        "instrument": "SCTS-design",
+        "primary_particle": "default",
+        "value": 0.0
+      }
+    ]
+  },
+  "telescopes": [
+    {
+      "design_model": "LSTN-design",
+      "element": "LSTN-01",
+      "source": {
+        "position": "model_parameters/LSTN-01/array_element_position_ground/array_element_position_ground-2.0.0.json",
+        "sphere_radius": "model_parameters/LSTN-design/telescope_sphere_radius/telescope_sphere_radius-1.0.0.json"
+      },
+      "sphere_radius_m": 12.5,
+      "x_m": -70.91,
+      "y_m": -52.35,
+      "z_m": 45.0
+    }
+  ]
+}
