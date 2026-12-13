@@ -1,0 +1,14 @@
+.venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.sif
+results/
+runs/
+out/
+.agents
+.claude
+.pi
