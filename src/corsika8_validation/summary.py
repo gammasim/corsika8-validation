@@ -351,6 +351,18 @@ def summarize_c7(
     )
 
 
+def _c8_shower_count(out_dir: Path) -> int | None:
+    """Number of simulated showers from ``summary.yaml`` of a C8 output directory."""
+    import yaml
+
+    path = out_dir / "summary.yaml"
+    if not path.exists():
+        return None
+    with open(path) as fh:
+        value = (yaml.safe_load(fh) or {}).get("showers")
+    return int(value) if value is not None else None
+
+
 def summarize_c8(
     run_dir: str | Path,
     case: Mapping[str, Any],
@@ -381,8 +393,10 @@ def summarize_c8(
     if prof.exists():
         xmax_by_index = profiles.c8_xmax_nmax(prof)
 
+    # showers without light rows are filled in: the shower count comes from C8's summary.yaml
+    n_showers = _c8_shower_count(cher.parent)
     return _summarize(
-        run.iter_showers(),
+        run.iter_showers(n_showers=n_showers),
         code="c8",
         case=case,
         block=block,

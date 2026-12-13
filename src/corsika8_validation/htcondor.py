@@ -160,9 +160,6 @@ def main(argv: list[str]) -> int:
         print(text, end="")
         print(f"# {len(jobs)} jobs", file=sys.stderr)
         return 0
-    if shutil.which("condor_submit") is None:
-        print("ERROR: condor_submit not found", file=sys.stderr)
-        return 2
     for case in cases:
         log_dir_of(env, revision, case["id"]).mkdir(parents=True, exist_ok=True)
     sub_dir = env.raw / revision / "condor"
@@ -170,5 +167,9 @@ def main(argv: list[str]) -> int:
     sub = sub_dir / "blocks.sub"
     sub.write_text(text)
     print(f"wrote {len(jobs)} jobs to {sub}")
+    if shutil.which("condor_submit") is None:
+        # e.g. inside the analysis image: submit from the host
+        print(f"condor_submit not found here; submit with: condor_submit {sub}")
+        return 0
     subprocess.run(["condor_submit", str(sub)], check=True)
     return 0

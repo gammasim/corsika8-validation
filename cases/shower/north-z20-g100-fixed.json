@@ -49,13 +49,13 @@
   "overrides": {},
   "analysis": {
     "radial_edges_m": [
-      0,
-      75,
-      125,
-      175,
-      250,
-      300,
-      350
+      0.0,
+      23.5,
+      70.5,
+      117.5,
+      164.4,
+      234.9,
+      310.1
     ],
     "azimuth_bins": 1
   },
@@ -135,15 +135,6 @@
       },
       "kind": "ratio",
       "tol": 0.05,
-      "unit": "1"
-    },
-    {
-      "metric": "density_ratio",
-      "select": {
-        "r_min_m": 300
-      },
-      "kind": "ratio",
-      "tol": 0.1,
       "unit": "1"
     },
     {

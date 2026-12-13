@@ -5,7 +5,9 @@ None means it could not be computed (no matched bunch, or zero reference yield).
 Metrics (lo = hi = value, bin = {}):
   substep_count_mismatches        segments whose sub-step count (MSTEPC) differs
   bunch_count_mismatches          segments whose bunch count or set of sub-steps differs
-  yield_rel_diff_max              max over segments of |sum B - sum A| / sum A
+  yield_rel_diff_total            |sum B - sum A| / sum A over all segments (gated, plan: 1 %)
+  yield_rel_diff_max              max over segments of |sum B - sum A| / sum A (near-threshold
+                                  segments with tiny yields dominate it; report only)
   cos_cone_absdiff_max            max |cos_cone A - cos_cone B| over matched bunches
   time_absdiff_max_ns             max |t A - t B| (ns) over matched bunches
   sin2_absdiff_max_near_threshold max |sin^2 A - sin^2 B| over matched bunches with
@@ -89,6 +91,8 @@ def compare_tables(
     matched = 0
     near = 0
     compared = 0
+    total_a = 0.0
+    total_b = 0.0
 
     for key in keys:
         ba = ga.get(key, {})
@@ -103,6 +107,8 @@ def compare_tables(
 
         sum_a = sum(x.photons for x in ba.values())
         sum_b = sum(x.photons for x in bb.values())
+        total_a += sum_a
+        total_b += sum_b
         if sum_a > 0:
             rel = abs(sum_b - sum_a) / sum_a
             yield_max = rel if yield_max is None else max(yield_max, rel)
@@ -132,6 +138,10 @@ def compare_tables(
     metrics_values = [
         ("substep_count_mismatches", substep_mismatch),
         ("bunch_count_mismatches", bunch_mismatch),
+        (
+            "yield_rel_diff_total",
+            abs(total_b - total_a) / total_a if total_a > 0 else None,
+        ),
         ("yield_rel_diff_max", yield_max),
         ("cos_cone_absdiff_max", cos_max),
         ("time_absdiff_max_ns", time_max),

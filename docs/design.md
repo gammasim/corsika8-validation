@@ -95,7 +95,8 @@ CSV with header plus `<name>.meta.json`. Units m, ns, GeV. One row per track seg
 `event_id, track_id, segment, pdg, charge, mass_gev, x0, y0, z0, x1, y1, z1, ux, uy, uz, e0, e1, t0, t1, path_length, weight, n0, n1, flags`.
 `(ux, uy, uz)` is the unit mean direction as recorded; `z` is the altitude a.s.l.; `e0, e1` are total energies; `path_length` is the track length, kept separately from the chord `|x1 − x0|`; `n0, n1` are refractive indices at the end points.
 `flags` bits: 1 end-point directions unavailable, 2 refractive index unavailable (NaN), 4 synthetic.
-Metadata: `schema` (`"c8val-segments"`), `version` (1), `generator`, `source` (file, sha256, code revision), `frame` (`"x north, y west, z up; origin core at observation level, z altitude a.s.l."`), `time_zero`, `atmosphere` (file and sha256), `observation_level_m`, `units`.
+Metadata: `schema` (`"c8val-segments"`), `version` (1), `generator`, `source` (file, sha256, code revision), `frame` (`"x north, y west, z up; origin core at observation level, z altitude a.s.l."`, or for C7 dumps the C7 tracking frame `"x north, y west, z up; origin below the primary start point, z altitude a.s.l."`), `time_zero`, `atmosphere` (file and sha256), `observation_level_m`, `units`.
 
 Emission table (output of each emitter), one row per bunch: `event_id, track_id, segment, substep, photons, x, y, z, t, cx, cy, cz, cos_cone` (cos of the angle to the segment mean direction).
+The emission sidecar `<name>.meta.json` (`schema` `"c8val-emission"`) lists per segment `substeps` (MSTEPC), `status` and, for the reference, `loopfl` and `cyield_per_cm`; sub-step counts are compared from it.
 Replay gates: equal sub-step and bunch counts per segment, relative total yield difference ≤ 1 %, |Δ cos_cone| ≤ 1e-6, |Δt| ≤ 1e-6 ns, plus the near-threshold absolute sin²θ limits of the C8 replay test.

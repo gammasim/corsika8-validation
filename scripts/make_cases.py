@@ -8,7 +8,9 @@ case description.
 
 from __future__ import annotations
 
+import itertools
 import json
+import math
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -28,10 +30,21 @@ MUON_TEL = {
     "z_m": 5.0,
     "radius_m": 5.0,
 }
-EDGES = [0, 75, 125, 175, 250, 300, 350]
-MUON_EDGES = [0, 30, 50, 70, 90, 110, 130, 170, 250]
 
 PRIMARY_NAME = {"gamma": "g", "electron": "e", "mu-": "mu", "proton": "p"}
+
+
+def plane_edges(tel: dict, zenith: float, azimuth: float = 0.0) -> list[float]:
+    """Radial bin edges midway between the shower-plane distances of the telescopes."""
+    th, ph = math.radians(zenith), math.radians(azimuth)
+    a = (math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), -math.cos(th))
+    dist = set()
+    for x, y in zip(tel["x_m"], tel["y_m"]):
+        dot = x * a[0] + y * a[1]
+        dist.add(round(math.sqrt(max(x * x + y * y - dot * dot, 0.0)), 1))
+    d = sorted(dist)
+    mids = [round(0.5 * (u + v), 1) for u, v in itertools.pairwise(d)]
+    return [0.0] + mids + [round(d[-1] + max(10.0, 0.1 * d[-1]), 1)]
 
 
 def merge_compare(ref: str = "c7", test: str = "c8") -> list[dict]:
@@ -79,7 +92,21 @@ def count_gates(n: int) -> list[dict]:
     ]
 
 
-def gamma_gates() -> list[dict]:
+def gamma_gates(edges: list[float] | None = None) -> list[dict]:
+    """Gamma/electron gates; the >300 m density gate only when a bin starts at or beyond 300 m."""
+    far = (
+        []
+        if edges is not None and not any(e >= 300 for e in edges[:-1])
+        else [
+            {
+                "metric": "density_ratio",
+                "select": {"r_min_m": 300},
+                "kind": "ratio",
+                "tol": 0.10,
+                "unit": "1",
+            }
+        ]
+    )
     return [
         {
             "metric": "density_ratio",
@@ -88,13 +115,7 @@ def gamma_gates() -> list[dict]:
             "tol": 0.05,
             "unit": "1",
         },
-        {
-            "metric": "density_ratio",
-            "select": {"r_min_m": 300},
-            "kind": "ratio",
-            "tol": 0.10,
-            "unit": "1",
-        },
+        *far,
         {
             "metric": "t_mean_diff_ns",
             "select": {"r_max_m": 300},
@@ -162,7 +183,7 @@ def shower_case(
     tel=LEGACY_TEL,
     inputs=None,
     gates=None,
-    edges=EDGES,
+    edges=None,
     ref="c7",
     test="c8",
     record=None,
@@ -170,6 +191,10 @@ def shower_case(
     requires=None,
     extra_commands=None,
 ):
+    if edges is None:
+        edges = plane_edges(tel, zenith, azimuth)
+    if gates == "gamma":
+        gates = gamma_gates(edges)
     case = {
         "id": cid,
         "name": name,
@@ -240,7 +265,7 @@ def reference_cases() -> list[dict]:
         start=FIXED,
         showers=1000,
         block=50,
-        gates=gamma_gates(),
+        gates="gamma",
         record=RECORD_ALL,
     )
     out.append(("reference/legacy-g100-z20.json", legacy))
@@ -251,8 +276,10 @@ def reference_cases() -> list[dict]:
             f"C7 7.8050 optimised (AVX2) against generic build, gamma {energy} GeV, 20 deg",
             1,
             "Decides whether the optimised production build may replace the generic build for the grid. "
-            "Assumption: density within +-3 % and mean time within +-0.1 ns per radial bin (plan gives no "
-            "tolerance). Reference code c7-generic, test code c7 (AVX2).",
+            "Both builds run with the same seeds, so they are compared shower by shower (paired). "
+            "Assumption (plan gives no tolerance): largest per-telescope density difference 1 %, largest "
+            "mean-time difference 0.05 ns. Reference code c7-generic, test code c7 (AVX2). Unpaired "
+            "ratios are recorded only.",
             primary="gamma",
             energy=energy,
             start=FIXED,
@@ -262,24 +289,16 @@ def reference_cases() -> list[dict]:
             test="c7",
             gates=[
                 {
-                    "metric": "density_ratio",
-                    "select": {"r_min_m": 0},
-                    "kind": "ratio",
-                    "tol": 0.03,
+                    "metric": "paired_density_rel_diff_max",
+                    "kind": "difference",
+                    "tol": 0.01,
                     "unit": "1",
                 },
                 {
-                    "metric": "t_mean_diff_ns",
-                    "select": {"r_min_m": 0},
+                    "metric": "paired_t_mean_absdiff_max_ns",
                     "kind": "difference",
-                    "tol": 0.1,
+                    "tol": 0.05,
                     "unit": "ns",
-                },
-                {
-                    "metric": "xmax_diff_gcm2",
-                    "kind": "difference",
-                    "tol": 5.0,
-                    "unit": "g/cm2",
                 },
             ],
             record=RECORD_ALL,
@@ -303,7 +322,8 @@ REPLAY_GATES = [
         "tol": 0,
         "unit": "segments",
     },
-    {"metric": "yield_rel_diff_max", "kind": "difference", "tol": 0.01, "unit": "1"},
+    # plan: relative total yield difference <= 1 %; the per-segment maximum is recorded only
+    {"metric": "yield_rel_diff_total", "kind": "difference", "tol": 0.01, "unit": "1"},
     {"metric": "cos_cone_absdiff_max", "kind": "difference", "tol": 1e-6, "unit": "1"},
     {"metric": "time_absdiff_max_ns", "kind": "difference", "tol": 1e-6, "unit": "ns"},
     # largest per-case limit of the C8 replay test (LOOPFL 1: 2e-6)
@@ -462,39 +482,40 @@ def replay_cases() -> list[dict]:
 def shower_grid() -> list[dict]:
     out = []
     samples = [
-        ("gamma", 100, 1000, 50, gamma_gates(), LEGACY_TEL, EDGES),
-        ("electron", 100, 1000, 50, gamma_gates(), LEGACY_TEL, EDGES),
-        ("mu-", 8, 200, 50, muon_gates(), MUON_TEL, MUON_EDGES),
-        ("mu-", 20, 200, 50, muon_gates(), MUON_TEL, MUON_EDGES),
-        ("mu-", 100, 200, 50, muon_gates(), MUON_TEL, MUON_EDGES),
-        ("proton", 1000, 200, 20, proton_gates(), LEGACY_TEL, EDGES),
-        ("proton", 10000, 50, 5, proton_gates(), LEGACY_TEL, EDGES),
+        ("gamma", 100, 1000, 50, "gamma", LEGACY_TEL, None),
+        ("electron", 100, 1000, 50, "gamma", LEGACY_TEL, None),
+        ("mu-", 8, 200, 50, muon_gates(), MUON_TEL, None),
+        ("mu-", 20, 200, 50, muon_gates(), MUON_TEL, None),
+        ("mu-", 100, 200, 50, muon_gates(), MUON_TEL, None),
+        ("proton", 1000, 200, 20, proton_gates(), LEGACY_TEL, None),
+        ("proton", 10000, 50, 5, proton_gates(), LEGACY_TEL, None),
     ]
     for primary, energy, n, block, gates, tel, edges in samples:
         tag = f"{PRIMARY_NAME[primary]}{energy}"
         start = muon_start(energy) if primary.startswith("mu") else FIXED
-        # legacy inputs (diagnosis, runnable now)
-        out.append(
-            (
-                f"shower/legacy-z20-{tag}.json",
-                shower_case(
-                    f"shower.legacy-z20-{tag}",
-                    f"{primary} {energy} GeV, 20 deg, legacy inputs, fixed start",
-                    3,
-                    "Diagnostic comparison with legacy inputs (atmprof1, 2156 m, 50 uT along +x, IACT impact correction "
-                    "off). Protons: EPOS-LHC-R + UrQMD, transition 79.4328 GeV in both codes.",
-                    primary=primary,
-                    energy=energy,
-                    start=start,
-                    showers=n,
-                    block=block,
-                    tel=tel,
-                    edges=edges,
-                    gates=gates,
-                    record=RECORD_ALL,
-                ),
+        # legacy inputs (diagnosis, runnable now); gamma 100 GeV is reference.legacy-g100-z20
+        if tag != "g100":
+            out.append(
+                (
+                    f"shower/legacy-z20-{tag}.json",
+                    shower_case(
+                        f"shower.legacy-z20-{tag}",
+                        f"{primary} {energy} GeV, 20 deg, legacy inputs, fixed start",
+                        3,
+                        "Diagnostic comparison with legacy inputs (atmprof1, 2156 m, 50 uT along +x, IACT impact correction "
+                        "off). Protons: EPOS-LHC-R + UrQMD, transition 79.4328 GeV in both codes.",
+                        primary=primary,
+                        energy=energy,
+                        start=start,
+                        showers=n,
+                        block=block,
+                        tel=tel,
+                        edges=edges,
+                        gates=gates,
+                        record=RECORD_ALL,
+                    ),
+                )
             )
-        )
         # CTAO North inputs (blocked until C8 accepts the site field and rotation)
         out.append(
             (
@@ -549,7 +570,7 @@ def shower_grid() -> list[dict]:
                     start=FIXED,
                     showers=1000,
                     block=50,
-                    gates=gamma_gates(),
+                    gates="gamma",
                     record=RECORD_ALL,
                 ),
             )
@@ -567,7 +588,7 @@ def shower_grid() -> list[dict]:
                 start=FIXED,
                 showers=1000,
                 block=50,
-                gates=gamma_gates(),
+                gates="gamma",
                 inputs={"mode": "site", "site": "South", "model_version": "8.0.0"},
                 extra_commands=[
                     {
@@ -635,6 +656,8 @@ def main() -> None:
     for rel, case in (
         reference_cases() + replay_cases() + shower_grid() + response_cases()
     ):
+        if case["kind"] == "replay":
+            case["record"] = [{"metric": "yield_rel_diff_max"}]
         path = REPO / "cases" / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(case, indent=2) + "\n")

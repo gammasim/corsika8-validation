@@ -226,3 +226,20 @@ def test_c8_non_contiguous_shower_rows_rejected(tmp_path):
     ]
     with pytest.raises(ValueError, match="not contiguous"):
         list(readers.iter_c8_showers(bad, {}, run.telescopes, 2, 2))
+
+
+def test_iter_c8_showers_fills_showers_without_light():
+    import numpy as np
+
+    from corsika8_validation.readers import Telescope, iter_c8_showers
+
+    tel = (Telescope(0, 0.0, 0.0, 12.5, 12.5),)
+    batch = {
+        k: np.zeros(2, dtype=np.float32)
+        for k in ("hitX", "hitY", "dirX", "dirY", "emissionAlt", "time", "weight")
+    }
+    batch["shower"] = np.array([1, 1])
+    batch["obsId"] = np.array([0, 0])
+    showers = list(iter_c8_showers([batch], {}, tel, 1, 1, n_showers=4))
+    assert [s.shower_index for s in showers] == [0, 1, 2, 3]
+    assert [len(s.reuses[0].bunches) for s in showers] == [0, 1, 0, 0]

@@ -109,9 +109,10 @@ def test_only_missing_skips_done_blocks(env, tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.count("queue") == 3
 
 
-def test_real_submit_refused_without_condor(env, tmp_path, monkeypatch):
+def test_submit_without_condor_writes_file_only(env, tmp_path, monkeypatch, capsys):
     case = tmp_path / "case.json"
     case.write_text(json.dumps(LEG))
     monkeypatch.setattr(subprocess, "run", no_subprocess)
     monkeypatch.setattr(htcondor.shutil, "which", lambda name: None)
-    assert htcondor.main(["--case", str(case), "--revision", "rev1"]) == 2
+    assert htcondor.main(["--case", str(case), "--revision", "rev1"]) == 0
+    assert "condor_submit not found here" in capsys.readouterr().out

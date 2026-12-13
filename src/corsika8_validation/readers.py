@@ -149,13 +149,15 @@ def shower_direction(zenith_deg: float, azimuth_deg: float) -> np.ndarray:
     )
 
 
-def c8_to_validation_xy(x_m: float, y_m: float) -> tuple[float, float]:
-    """Map a CORSIKA8 root-frame horizontal position to the validation frame.
+def c8_to_validation_xy(x_m, y_m):
+    """Map CORSIKA8 root-frame horizontal positions (scalars or arrays) to the validation frame.
 
     TODO: identity mapping is assumed (see module docstring for the evidence). If the
     azimuth test (phi != 0) shows a sign flip in y, change it here only.
     """
-    return float(x_m), float(y_m)
+    if np.ndim(x_m) == 0 and np.ndim(y_m) == 0:
+        return float(x_m), float(y_m)
+    return np.asarray(x_m, dtype=np.float64), np.asarray(y_m, dtype=np.float64)
 
 
 # ---------------------------------------------------------------------------
@@ -374,8 +376,12 @@ def iter_c8_showers(
     telescopes: tuple[Telescope, ...],
     n_use: int,
     n_tel: int,
+    n_showers: int | None = None,
 ) -> Iterator[ShowerLight]:
     """Group streamed light rows into showers (rows of one shower are contiguous).
+
+    With ``n_showers``, showers 0..n_showers-1 without any light row (no photon on any
+    observer) are yielded as empty showers, in index order.
 
     Telescope of an observer id: ``obsId % n_tel``; use: ``obsId // n_tel``. The photon
     position is ``base + offset_use + hit`` (see module docstring); the time is written
@@ -389,6 +395,16 @@ def iter_c8_showers(
         return _c8_shower(
             shower, parts, offsets.get(shower, {}), telescopes, n_use, n_tel
         )
+
+    next_index = 0
+
+    def empty_until(stop: int) -> Iterator[ShowerLight]:
+        nonlocal next_index
+        while next_index < stop:
+            yield _c8_shower(
+                next_index, [], offsets.get(next_index, {}), telescopes, n_use, n_tel
+            )
+            next_index += 1
 
     for batch in batches:
         shower = np.asarray(batch["shower"]).astype(np.int64)
@@ -404,6 +420,9 @@ def iter_c8_showers(
                 if current is not None:
                     yield flush(current)
                     parts = []
+                    next_index = max(next_index, current + 1)
+                if n_showers is not None:
+                    yield from empty_until(s)
                 if s in seen:
                     raise ValueError(
                         f"light.parquet rows of shower {s} are not contiguous"
@@ -414,6 +433,9 @@ def iter_c8_showers(
             parts.append({k: np.asarray(v[a:b]) for k, v in batch.items()})
     if current is not None:
         yield flush(current)
+        next_index = max(next_index, current + 1)
+    if n_showers is not None:
+        yield from empty_until(n_showers)
 
 
 def _c8_shower(
@@ -441,14 +463,7 @@ def _c8_shower(
             ox, oy = reuse.offset_x_m, reuse.offset_y_m
             hx = cat["hitX"][m].astype(np.float64)
             hy = cat["hitY"][m].astype(np.float64)
-            x_abs = np.empty_like(hx)
-            y_abs = np.empty_like(hy)
-            for i in range(
-                hx.size
-            ):  # coordinate mapping is per element (scalar function)
-                x_abs[i], y_abs[i] = c8_to_validation_xy(
-                    tel.x_m + ox + hx[i], tel.y_m + oy + hy[i]
-                )
+            x_abs, y_abs = c8_to_validation_xy(tel.x_m + ox + hx, tel.y_m + oy + hy)
             reuse.bunches[tel_index] = Bunches(
                 x_m=x_abs,
                 y_m=y_abs,
@@ -476,7 +491,9 @@ class C8Run:
         self.n_use = int(self.config.get("n_use", 1))
         self.offsets_path = self.dir / "array_offsets.parquet"
 
-    def iter_showers(self, batch_size: int = 100_000) -> Iterator[ShowerLight]:
+    def iter_showers(
+        self, batch_size: int = 100_000, n_showers: int | None = None
+    ) -> Iterator[ShowerLight]:
         offsets = (
             c8_offsets_table(self.offsets_path) if self.offsets_path.exists() else {}
         )
@@ -486,4 +503,5 @@ class C8Run:
             self.telescopes,
             self.n_use,
             self.n_tel,
+            n_showers,
         )

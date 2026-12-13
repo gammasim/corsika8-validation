@@ -16,6 +16,7 @@ from typing import Any
 
 from .segments import (
     FLAG_END_DIRECTIONS_UNAVAILABLE,
+    FRAME_C7_TRACKING,
     GENERATOR,
     OBSERVATION_LEVEL_M,
     Bunch,
@@ -389,6 +390,7 @@ def convert_dump(
         atmosphere=atm,
         time_zero=TIME_ZERO_TEXT,
         observation_level_m=observation_level_m,
+        frame=FRAME_C7_TRACKING,
     )
     extra = {
         "source": source,

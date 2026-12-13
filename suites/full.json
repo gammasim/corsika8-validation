@@ -15,7 +15,6 @@
     "../cases/response/legacy-z20-p1000.json",
     "../cases/shower/legacy-z20-az180-g100.json",
     "../cases/shower/legacy-z20-e100.json",
-    "../cases/shower/legacy-z20-g100.json",
     "../cases/shower/legacy-z20-mu100.json",
     "../cases/shower/legacy-z20-mu20.json",
     "../cases/shower/legacy-z20-mu8.json",

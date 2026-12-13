@@ -23,6 +23,12 @@ SCHEMA_EMISSION = "c8val-emission"
 SCHEMA_VERSION = 1
 GENERATOR = "corsika8-validation 0.1.0"
 FRAME = "x north, y west, z up; origin core at observation level, z altitude a.s.l."
+# CORSIKA7 tracking frame as written by the CERENK dump: x, y relative to the horizontal
+# position of the primary's start (not the core), z altitude a.s.l.
+FRAME_C7_TRACKING = (
+    "x north, y west, z up; origin below the primary start point, z altitude a.s.l."
+)
+FRAMES = (FRAME, FRAME_C7_TRACKING)
 UNITS = {"length": "m", "time": "ns", "energy": "GeV"}
 EMISSION_UNITS = {"length": "m", "time": "ns"}
 OBSERVATION_LEVEL_M = 2156.0  # CTA cards: OBSLEV 215600 (cm)
@@ -162,14 +168,17 @@ def make_meta(
     atmosphere: dict[str, Any],
     time_zero: str,
     observation_level_m: float = OBSERVATION_LEVEL_M,
+    frame: str = FRAME,
 ) -> dict[str, Any]:
     """Sidecar metadata of a v1 segment table."""
+    if frame not in FRAMES:
+        raise TableError(f"unknown frame {frame!r}")
     return {
         "schema": SCHEMA_SEGMENTS,
         "version": SCHEMA_VERSION,
         "generator": generator,
         "source": source,
-        "frame": FRAME,
+        "frame": frame,
         "time_zero": time_zero,
         "atmosphere": atmosphere,
         "observation_level_m": observation_level_m,
@@ -215,8 +224,8 @@ def check_meta(meta: Any) -> list[str]:
         issues.append(f"schema must be {SCHEMA_SEGMENTS!r}")
     if meta.get("version") != SCHEMA_VERSION:
         issues.append(f"version must be {SCHEMA_VERSION}")
-    if meta.get("frame") != FRAME:
-        issues.append("frame differs from the v1 frame string")
+    if meta.get("frame") not in FRAMES:
+        issues.append("frame is not one of the v1 frame strings")
     if meta.get("units") != UNITS:
         issues.append(f"units must be {UNITS}")
     source = meta.get("source")

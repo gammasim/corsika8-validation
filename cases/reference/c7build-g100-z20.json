@@ -3,7 +3,7 @@
   "name": "C7 7.8050 optimised (AVX2) against generic build, gamma 100 GeV, 20 deg",
   "stage": 1,
   "kind": "shower",
-  "description": "Decides whether the optimised production build may replace the generic build for the grid. Assumption: density within +-3 % and mean time within +-0.1 ns per radial bin (plan gives no tolerance). Reference code c7-generic, test code c7 (AVX2).",
+  "description": "Decides whether the optimised production build may replace the generic build for the grid. Both builds run with the same seeds, so they are compared shower by shower (paired). Assumption (plan gives no tolerance): largest per-telescope density difference 1 %, largest mean-time difference 0.05 ns. Reference code c7-generic, test code c7 (AVX2). Unpaired ratios are recorded only.",
   "requires": [],
   "inputs": {
     "mode": "legacy"
@@ -47,13 +47,13 @@
   "overrides": {},
   "analysis": {
     "radial_edges_m": [
-      0,
-      75,
-      125,
-      175,
-      250,
-      300,
-      350
+      0.0,
+      23.5,
+      70.5,
+      117.5,
+      164.4,
+      234.9,
+      310.1
     ],
     "azimuth_bins": 1
   },
@@ -112,28 +112,16 @@
       "unit": "showers"
     },
     {
-      "metric": "density_ratio",
-      "select": {
-        "r_min_m": 0
-      },
-      "kind": "ratio",
-      "tol": 0.03,
+      "metric": "paired_density_rel_diff_max",
+      "kind": "difference",
+      "tol": 0.01,
       "unit": "1"
     },
     {
-      "metric": "t_mean_diff_ns",
-      "select": {
-        "r_min_m": 0
-      },
+      "metric": "paired_t_mean_absdiff_max_ns",
       "kind": "difference",
-      "tol": 0.1,
+      "tol": 0.05,
       "unit": "ns"
-    },
-    {
-      "metric": "xmax_diff_gcm2",
-      "kind": "difference",
-      "tol": 5.0,
-      "unit": "g/cm2"
     }
   ],
   "record": [

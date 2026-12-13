@@ -1,7 +1,6 @@
 {
   "id": "shower-legacy",
   "cases": [
-    "../cases/shower/legacy-z20-g100.json",
     "../cases/shower/legacy-z20-e100.json",
     "../cases/shower/legacy-z20-mu8.json",
     "../cases/shower/legacy-z20-mu20.json",

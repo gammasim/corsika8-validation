@@ -58,7 +58,7 @@
       "unit": "segments"
     },
     {
-      "metric": "yield_rel_diff_max",
+      "metric": "yield_rel_diff_total",
       "kind": "difference",
       "tol": 0.01,
       "unit": "1"
@@ -80,6 +80,11 @@
       "kind": "difference",
       "tol": 2e-06,
       "unit": "1"
+    }
+  ],
+  "record": [
+    {
+      "metric": "yield_rel_diff_max"
     }
   ]
 }

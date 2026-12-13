@@ -216,7 +216,7 @@ def test_metrics_exact_for_constant_ratios(tmp_path):
     assert all(math.isclose(e["value"], 1.0) for e in by["t_rms_ratio"])
     # light ratio 2 (total per shower, all telescopes)
     assert math.isclose(by["light_ratio"][0]["value"], 2.0)
-    assert by["light_ratio"][0]["bin"] is None
+    assert by["light_ratio"][0]["bin"] == {}
     assert math.isclose(by["xmax_diff_gcm2"][0]["value"], 0.0)
 
 
@@ -253,3 +253,35 @@ def test_azimuth_bins_entries_and_run_compare(tmp_path):
 def test_main_rejects_missing_args():
     with pytest.raises(SystemExit):
         compare.main(["--case", "x.json"])
+
+
+def test_paired_metrics_identical_and_independent():
+    import numpy as np
+
+    from corsika8_validation.compare import CodeData, paired_metrics
+
+    def data(ids, dens):
+        n = len(ids)
+        return CodeData(
+            code="x",
+            shower_ids=np.array(ids),
+            sidx=np.arange(n),
+            reuse_id=np.zeros(n),
+            tel_x=np.zeros(n),
+            tel_y=np.zeros(n),
+            tel_z=np.zeros(n),
+            off_x=np.zeros(n),
+            off_y=np.zeros(n),
+            photons=np.array(dens) * 10,
+            density=np.array(dens, float),
+            t_mean=np.ones(n),
+            t_rms=np.ones(n),
+            xmax=np.full(n, np.nan),
+            n_reuse=np.ones(n, int),
+        )
+
+    same = paired_metrics(data([0, 1], [10.0, 20.0]), data([0, 1], [10.0, 21.0]))
+    by = {e["metric"]: e["value"] for e in same}
+    assert abs(by["paired_density_rel_diff_max"] - 1 / 21) < 1e-12
+    assert by["paired_t_mean_absdiff_max_ns"] == 0.0
+    assert paired_metrics(data([0, 1], [1.0, 1.0]), data([2, 3], [1.0, 1.0])) == []

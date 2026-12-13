@@ -266,7 +266,7 @@ def _entry(
 ) -> dict:
     return {
         "metric": metric,
-        "bin": bin_,
+        "bin": {} if bin_ is None else bin_,
         "value": _finite(value),
         "lo": _finite(lo),
         "hi": _finite(hi),
@@ -302,6 +302,60 @@ def _per_row_aggregates(
         "tw": stack(tw),
         "tr": stack(tr),
     }
+
+
+def paired_metrics(ref: CodeData, test: CodeData) -> list[dict[str, Any]]:
+    """Row-by-row differences for runs with the same seeds (e.g. two builds of one code).
+
+    Rows are matched by (shower_id, reuse_id, tel_id-equivalent position). Returns
+    ``paired_density_rel_diff_max`` and ``paired_t_mean_absdiff_max_ns`` (lo = hi = value),
+    or nothing when the shower ids differ (independent samples).
+    """
+    if ref.shower_ids.size == 0 or not np.array_equal(ref.shower_ids, test.shower_ids):
+        return []
+
+    def keyed(d: CodeData) -> dict[tuple, tuple[float, float]]:
+        sid = d.shower_ids[d.sidx]
+        return {
+            (int(s), int(r), float(x), float(y)): (float(den), float(t))
+            for s, r, x, y, den, t in zip(
+                sid, d.reuse_id, d.tel_x, d.tel_y, d.density, d.t_mean
+            )
+        }
+
+    a, b = keyed(ref), keyed(test)
+    if a.keys() != b.keys():
+        return []
+    rel, dt = 0.0, 0.0
+    for k, (da, ta) in a.items():
+        db, tb = b[k]
+        if da > 0 or db > 0:
+            rel = max(rel, abs(db - da) / max(da, db))
+        if np.isfinite(ta) and np.isfinite(tb):
+            dt = max(dt, abs(tb - ta))
+        elif np.isfinite(ta) != np.isfinite(tb):
+            dt = float("inf")
+    n = ref.n_showers
+    return [
+        {
+            "metric": "paired_density_rel_diff_max",
+            "bin": {},
+            "value": rel,
+            "lo": rel,
+            "hi": rel,
+            "n_c7": n,
+            "n_c8": n,
+        },
+        {
+            "metric": "paired_t_mean_absdiff_max_ns",
+            "bin": {},
+            "value": _finite(dt),
+            "lo": _finite(dt),
+            "hi": _finite(dt),
+            "n_c7": n,
+            "n_c8": n,
+        },
+    ]
 
 
 def compute_metrics(
@@ -411,6 +465,9 @@ def compute_metrics(
         idx7,
     )
     entries.append(_entry("light_ratio", None, v[0], lo[0], hi[0], n7, n8))
+    if c7.code.split("-")[0] == c8.code.split("-")[0]:
+        # two variants of one code with the same seeds (build comparison)
+        entries.extend(paired_metrics(c7, c8))
     # shower counts (exact, for completeness gates)
     for name, n in (("showers_ref", n7), ("showers_test", n8)):
         entries.append(

@@ -8,5 +8,5 @@ images=${C8VAL_IMAGES:-/lustre/fs24/group/cta/users/maierg/corsika8/images}
 data=${C8VAL_DATA:-/lustre/fs24/group/cta/users/maierg/corsika8}
 exec apptainer exec --cleanenv --bind "$ws" --bind "$data" --pwd "$PWD" \
   --env PYTHONPATH="$repo/src" --env C8VAL_WORKSPACE="$ws" --env C8VAL_IMAGES="$images" \
-  --env C8VAL_RAW="${C8VAL_RAW:-$data/raw}" \
+  --env C8VAL_RAW="${C8VAL_RAW:-$data/raw}" --env C8VAL_FIXTURES="${C8VAL_FIXTURES:-$data/fixtures}" \
   "$images/analysis.sif" "$@"

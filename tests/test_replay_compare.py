@@ -13,6 +13,7 @@ from corsika8_validation.segments import (
 METRICS = [
     "substep_count_mismatches",
     "bunch_count_mismatches",
+    "yield_rel_diff_total",
     "yield_rel_diff_max",
     "cos_cone_absdiff_max",
     "time_absdiff_max_ns",
