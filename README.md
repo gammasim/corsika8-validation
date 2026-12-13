@@ -1,6 +1,6 @@
 # corsika8-validation
 
-Validation of CORSIKA8 Cherenkov light against CORSIKA7. The contract (case schema, gate rule, status codes, run layout) is in [docs/design.md](docs/design.md).
+Validation of CORSIKA8 Cherenkov light against CORSIKA7.
 
 ## Layout
 
