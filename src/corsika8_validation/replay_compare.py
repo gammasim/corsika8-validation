@@ -125,7 +125,9 @@ def compare_tables(
                 sin2_max = diff if sin2_max is None else max(sin2_max, diff)
 
     if yield_undefined:
-        yield_max = None  # a relative difference against a zero reference is not defined
+        yield_max = (
+            None  # a relative difference against a zero reference is not defined
+        )
 
     metrics_values = [
         ("substep_count_mismatches", substep_mismatch),

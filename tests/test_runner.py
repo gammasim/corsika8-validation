@@ -5,7 +5,9 @@ from pathlib import Path
 
 from corsika8_validation.runner import run_case, run_suite
 
-WRITE_METRICS = "import json,sys; json.dump(json.loads(sys.argv[2]), open(sys.argv[1], 'w'))"
+WRITE_METRICS = (
+    "import json,sys; json.dump(json.loads(sys.argv[2]), open(sys.argv[1], 'w'))"
+)
 
 
 def _write_json(path: Path, data) -> Path:
@@ -19,26 +21,51 @@ def _repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     sif = tmp_path / "analysis.sif"
     sif.write_bytes(b"fake")
-    _write_json(repo / "containers" / "images.json", {
-        "images": {"c8-image": {"path": str(sif), "sha256": "0"},
-                   "c8-absent": {"path": str(tmp_path / "absent.sif")}},
-    })
+    _write_json(
+        repo / "containers" / "images.json",
+        {
+            "images": {
+                "c8-image": {"path": str(sif), "sha256": "0"},
+                "c8-absent": {"path": str(tmp_path / "absent.sif")},
+            },
+        },
+    )
     data = tmp_path / "fixture.csv"
     data.write_text("a,b\n", encoding="utf-8")
-    _write_json(repo / "fixtures" / "inputs.json", {
-        "inputs": {"segments-ok": {"path": str(data)},
-                   "segments-missing": {"path": str(tmp_path / "gone.csv")}},
-    })
+    _write_json(
+        repo / "fixtures" / "inputs.json",
+        {
+            "inputs": {
+                "segments-ok": {"path": str(data)},
+                "segments-missing": {"path": str(tmp_path / "gone.csv")},
+            },
+        },
+    )
     return repo
 
 
 def _metrics_command(metrics, name="metrics"):
-    return {"name": name, "argv": ["{python}", "-c", WRITE_METRICS, "{out}/metrics.json",
-                                   json.dumps(metrics)]}
+    return {
+        "name": name,
+        "argv": [
+            "{python}",
+            "-c",
+            WRITE_METRICS,
+            "{out}/metrics.json",
+            json.dumps(metrics),
+        ],
+    }
 
 
-def _case(tmp_path, cid="test.fake", gates=None, record=None, commands=None, requires=None,
-          metrics=None):
+def _case(
+    tmp_path,
+    cid="test.fake",
+    gates=None,
+    record=None,
+    commands=None,
+    requires=None,
+    metrics=None,
+):
     case = {
         "id": cid,
         "name": f"Fake {cid}",
@@ -46,8 +73,9 @@ def _case(tmp_path, cid="test.fake", gates=None, record=None, commands=None, req
         "kind": "build",
         "description": "synthetic runner test",
         "requires": requires or [],
-        "commands": commands if commands is not None else
-        ([_metrics_command(metrics)] if metrics is not None else []),
+        "commands": commands
+        if commands is not None
+        else ([_metrics_command(metrics)] if metrics is not None else []),
     }
     if gates is not None:
         case["gates"] = gates
@@ -57,7 +85,11 @@ def _case(tmp_path, cid="test.fake", gates=None, record=None, commands=None, req
 
 
 def _row(value, lo=None, hi=None, **bin_):
-    row = {"metric": "ratio", "bin": {"r_lo_m": 0, "r_hi_m": 75, **bin_}, "value": value}
+    row = {
+        "metric": "ratio",
+        "bin": {"r_lo_m": 0, "r_hi_m": 75, **bin_},
+        "value": value,
+    }
     if lo is not None:
         row.update(lo=lo, hi=hi)
     return row
@@ -72,8 +104,7 @@ def _result(out: Path, cid: str) -> dict:
 
 def test_pass_writes_result_summary_and_logs(tmp_path):
     repo = _repo(tmp_path)
-    case = _case(tmp_path, gates=RATIO_GATE,
-                 metrics=[_row(1.0, 0.98, 1.02)])
+    case = _case(tmp_path, gates=RATIO_GATE, metrics=[_row(1.0, 0.98, 1.02)])
     out = tmp_path / "out"
     summary = run_case(case, out, repo=repo)
     assert summary["overall"] == "PASS"
@@ -114,8 +145,9 @@ def test_unmatched_gate_is_error(tmp_path):
 def test_missing_image_is_blocked_and_commands_do_not_run(tmp_path):
     repo = _repo(tmp_path)
     marker = tmp_path / "ran.txt"
-    commands = [{"name": "touch", "argv": ["{python}", "-c",
-                                           f"open(r'{marker}', 'w').close()"]}]
+    commands = [
+        {"name": "touch", "argv": ["{python}", "-c", f"open(r'{marker}', 'w').close()"]}
+    ]
     case = _case(tmp_path, gates=RATIO_GATE, requires=["c8-absent"], commands=commands)
     out = tmp_path / "out"
     summary = run_case(case, out, repo=repo)
@@ -129,8 +161,12 @@ def test_missing_image_is_blocked_and_commands_do_not_run(tmp_path):
 
 def test_unknown_requirement_is_blocked(tmp_path):
     repo = _repo(tmp_path)
-    case = _case(tmp_path, gates=RATIO_GATE, requires=["no-such-key"],
-                 metrics=[_row(1.0, 0.99, 1.01)])
+    case = _case(
+        tmp_path,
+        gates=RATIO_GATE,
+        requires=["no-such-key"],
+        metrics=[_row(1.0, 0.99, 1.01)],
+    )
     summary = run_case(case, tmp_path / "out", repo=repo)
     assert summary["overall"] == "BLOCKED"
     assert "no-such-key" in _result(tmp_path / "out", "test.fake")["message"]
@@ -138,21 +174,31 @@ def test_unknown_requirement_is_blocked(tmp_path):
 
 def test_present_image_and_fixture_satisfy_requirements(tmp_path):
     repo = _repo(tmp_path)
-    case = _case(tmp_path, gates=RATIO_GATE, requires=["c8-image", "segments-ok"],
-                 metrics=[_row(1.0, 0.99, 1.01)])
+    case = _case(
+        tmp_path,
+        gates=RATIO_GATE,
+        requires=["c8-image", "segments-ok"],
+        metrics=[_row(1.0, 0.99, 1.01)],
+    )
     assert run_case(case, tmp_path / "out", repo=repo)["overall"] == "PASS"
 
 
 def test_missing_fixture_file_is_blocked(tmp_path):
     repo = _repo(tmp_path)
-    case = _case(tmp_path, gates=RATIO_GATE, requires=["segments-missing"],
-                 metrics=[_row(1.0, 0.99, 1.01)])
+    case = _case(
+        tmp_path,
+        gates=RATIO_GATE,
+        requires=["segments-missing"],
+        metrics=[_row(1.0, 0.99, 1.01)],
+    )
     assert run_case(case, tmp_path / "out", repo=repo)["overall"] == "BLOCKED"
 
 
 def test_command_exit_3_is_blocked(tmp_path):
     repo = _repo(tmp_path)
-    commands = [{"name": "probe", "argv": ["{python}", "-c", "import sys; sys.exit(3)"]}]
+    commands = [
+        {"name": "probe", "argv": ["{python}", "-c", "import sys; sys.exit(3)"]}
+    ]
     case = _case(tmp_path, gates=RATIO_GATE, commands=commands)
     summary = run_case(case, tmp_path / "out", repo=repo)
     assert summary["overall"] == "BLOCKED"
@@ -163,7 +209,10 @@ def test_command_failure_is_error_and_stops_sequence(tmp_path):
     marker = tmp_path / "second.txt"
     commands = [
         {"name": "first", "argv": ["{python}", "-c", "import sys; sys.exit(1)"]},
-        {"name": "second", "argv": ["{python}", "-c", f"open(r'{marker}', 'w').close()"]},
+        {
+            "name": "second",
+            "argv": ["{python}", "-c", f"open(r'{marker}', 'w').close()"],
+        },
     ]
     case = _case(tmp_path, gates=RATIO_GATE, commands=commands)
     out = tmp_path / "out"
@@ -175,16 +224,22 @@ def test_command_failure_is_error_and_stops_sequence(tmp_path):
 
 def test_missing_metrics_file_is_error(tmp_path):
     repo = _repo(tmp_path)
-    case = _case(tmp_path, gates=RATIO_GATE, commands=[
-        {"name": "noop", "argv": ["{python}", "-c", "pass"]}])
+    case = _case(
+        tmp_path,
+        gates=RATIO_GATE,
+        commands=[{"name": "noop", "argv": ["{python}", "-c", "pass"]}],
+    )
     summary = run_case(case, tmp_path / "out", repo=repo)
     assert summary["overall"] == "ERROR"
 
 
 def test_blocked_metrics_file_is_blocked(tmp_path):
     repo = _repo(tmp_path)
-    case = _case(tmp_path, gates=RATIO_GATE,
-                 commands=[_metrics_command({"blocked": "no photons table"})])
+    case = _case(
+        tmp_path,
+        gates=RATIO_GATE,
+        commands=[_metrics_command({"blocked": "no photons table"})],
+    )
     summary = run_case(case, tmp_path / "out", repo=repo)
     assert summary["overall"] == "BLOCKED"
     assert "no photons table" in _result(tmp_path / "out", "test.fake")["message"]
@@ -222,19 +277,25 @@ def test_stale_outputs_are_removed_before_run(tmp_path):
     stale = out / "test.fake" / "metrics.json"
     stale.parent.mkdir(parents=True)
     stale.write_text(json.dumps([_row(1.0, 0.99, 1.01)]), encoding="utf-8")
-    case = _case(tmp_path, gates=RATIO_GATE, commands=[
-        {"name": "noop", "argv": ["{python}", "-c", "pass"]}])
+    case = _case(
+        tmp_path,
+        gates=RATIO_GATE,
+        commands=[{"name": "noop", "argv": ["{python}", "-c", "pass"]}],
+    )
     assert run_case(case, out, repo=repo)["overall"] == "ERROR"
 
 
 def test_suite_run_collects_worst_status(tmp_path):
     repo = _repo(tmp_path)
-    good = _case(tmp_path, cid="test.good", gates=RATIO_GATE, metrics=[_row(1.0, 0.99, 1.01)])
-    bad = _case(tmp_path, cid="test.bad", gates=RATIO_GATE, metrics=[_row(1.5, 1.4, 1.6)])
-    suite = _write_json(tmp_path / "suites" / "fake.json", {
-        "id": "fake",
-        "cases": ["../cases/test.good.json", "../cases/test.bad.json"],
-    })
+    _case(tmp_path, cid="test.good", gates=RATIO_GATE, metrics=[_row(1.0, 0.99, 1.01)])
+    _case(tmp_path, cid="test.bad", gates=RATIO_GATE, metrics=[_row(1.5, 1.4, 1.6)])
+    suite = _write_json(
+        tmp_path / "suites" / "fake.json",
+        {
+            "id": "fake",
+            "cases": ["../cases/test.good.json", "../cases/test.bad.json"],
+        },
+    )
     out = tmp_path / "out"
     summary = run_suite(suite, out, repo=repo)
     assert summary["suite"] == "fake"
@@ -249,7 +310,9 @@ def test_suite_run_collects_worst_status(tmp_path):
 
 def test_gate_selection_reports_each_matched_bin(tmp_path):
     repo = _repo(tmp_path)
-    gates = [{"metric": "ratio", "kind": "ratio", "tol": 0.1, "select": {"r_max_m": 300}}]
+    gates = [
+        {"metric": "ratio", "kind": "ratio", "tol": 0.1, "select": {"r_max_m": 300}}
+    ]
     metrics = [
         _row(1.0, 0.99, 1.01, r_lo_m=0, r_hi_m=75),
         _row(1.0, 0.99, 1.01, r_lo_m=75, r_hi_m=125),

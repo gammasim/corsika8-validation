@@ -7,11 +7,19 @@ import numpy as np
 import pytest
 
 from corsika8_validation import compare, summary
-from corsika8_validation.readers import Bunches, ReuseLight, ShowerLight, Telescope, shower_direction
+from corsika8_validation.readers import (
+    Bunches,
+    ReuseLight,
+    ShowerLight,
+    Telescope,
+    shower_direction,
+)
 
 TELS = (Telescope(0, 0.0, 0.0, 12.5, 12.5), Telescope(1, 50.0, 0.0, 12.5, 12.5))
 CASE = {
-    "id": "shower.test", "zenith_deg": 0.0, "azimuth_deg": 0.0,
+    "id": "shower.test",
+    "zenith_deg": 0.0,
+    "azimuth_deg": 0.0,
     "analysis": {"radial_edges_m": [0, 40, 80], "azimuth_bins": 1},
 }
 
@@ -19,8 +27,13 @@ CASE = {
 def _b(photons, t, x=0.0, y=0.0):
     n = 1
     return Bunches(
-        x_m=np.full(n, x), y_m=np.full(n, y), cx=np.zeros(n), cy=np.zeros(n),
-        t_ns=np.full(n, t, float), zem_m=np.full(n, 10000.0), photons=np.full(n, photons, float),
+        x_m=np.full(n, x),
+        y_m=np.full(n, y),
+        cx=np.zeros(n),
+        cy=np.zeros(n),
+        t_ns=np.full(n, t, float),
+        zem_m=np.full(n, 10000.0),
+        photons=np.full(n, photons, float),
         plane_z_m=0.0,
     )
 
@@ -28,9 +41,14 @@ def _b(photons, t, x=0.0, y=0.0):
 def _b2(photons, t, x=0.0, y=0.0):
     """Two bunches of equal photons at t and t + 10 ns (non-zero rms)."""
     return Bunches(
-        x_m=np.full(2, x), y_m=np.full(2, y), cx=np.zeros(2), cy=np.zeros(2),
-        t_ns=np.array([t, t + 10.0]), zem_m=np.full(2, 10000.0),
-        photons=np.full(2, photons / 2.0), plane_z_m=0.0,
+        x_m=np.full(2, x),
+        y_m=np.full(2, y),
+        cx=np.zeros(2),
+        cy=np.zeros(2),
+        t_ns=np.array([t, t + 10.0]),
+        zem_m=np.full(2, 10000.0),
+        photons=np.full(2, photons / 2.0),
+        plane_z_m=0.0,
     )
 
 
@@ -50,12 +68,25 @@ def _write(path, code, shower_list, block=0, block_size=10, case=CASE):
     for sh in shower_list:
         sid = block * block_size + sh.shower_index
         r, total = summary.shower_rows(
-            sh, case_id=case["id"], block=block, shower_id=sid, telescopes=TELS,
+            sh,
+            case_id=case["id"],
+            block=block,
+            shower_id=sid,
+            telescopes=TELS,
             direction=shower_direction(0.0, 0.0),
         )
         rows.extend(r)
-        srows.append({"code": code, "case_id": case["id"], "block": block, "shower_id": sid,
-                      "xmax_gcm2": 200.0 + sh.shower_index, "nmax": 1.0, "photons_total": total})
+        srows.append(
+            {
+                "code": code,
+                "case_id": case["id"],
+                "block": block,
+                "shower_id": sid,
+                "xmax_gcm2": 200.0 + sh.shower_index,
+                "nmax": 1.0,
+                "photons_total": total,
+            }
+        )
     return summary.write_tables(path, rows, srows)[0]
 
 
@@ -67,7 +98,9 @@ def test_duplicate_shower_across_files_rejected(tmp_path):
 
 
 def test_single_file_loads_with_shower_index(tmp_path):
-    p = _write(tmp_path / "a", "c7", [_shower("c7", i, 10.0) for i in range(3)], block=0)
+    p = _write(
+        tmp_path / "a", "c7", [_shower("c7", i, 10.0) for i in range(3)], block=0
+    )
     d = compare.load_code("c7", [p], CASE["id"])
     assert d.n_showers == 3
     assert list(d.shower_ids) == [0, 1, 2]
@@ -77,11 +110,21 @@ def test_single_file_loads_with_shower_index(tmp_path):
 
 def test_radial_and_azimuth_geometry():
     d = compare.CodeData(
-        code="c7", shower_ids=np.array([0]), sidx=np.zeros(3, int), reuse_id=np.zeros(3, int),
-        tel_x=np.array([0.0, 50.0, 0.0]), tel_y=np.array([0.0, 0.0, 50.0]),
-        tel_z=np.full(3, 12.5), off_x=np.zeros(3), off_y=np.zeros(3),
-        photons=np.ones(3), density=np.ones(3), t_mean=np.ones(3), t_rms=np.ones(3),
-        xmax=np.array([1.0]), n_reuse=np.array([1]),
+        code="c7",
+        shower_ids=np.array([0]),
+        sidx=np.zeros(3, int),
+        reuse_id=np.zeros(3, int),
+        tel_x=np.array([0.0, 50.0, 0.0]),
+        tel_y=np.array([0.0, 0.0, 50.0]),
+        tel_z=np.full(3, 12.5),
+        off_x=np.zeros(3),
+        off_y=np.zeros(3),
+        photons=np.ones(3),
+        density=np.ones(3),
+        t_mean=np.ones(3),
+        t_rms=np.ones(3),
+        xmax=np.array([1.0]),
+        n_reuse=np.array([1]),
     )
     r, az = compare.row_geometry(d, shower_direction(0.0, 0.0))
     # zenith 0: shower-plane distance is the horizontal distance
@@ -114,7 +157,9 @@ def test_bootstrap_keeps_whole_showers_together():
     n = 2
     mats8 = [np.array([[10.0], [30.0]]), np.ones((n, 1))]
     mats7 = [np.array([[1.0], [1.0]]), np.ones((n, 1))]
-    idx8 = np.ones((compare.BOOTSTRAP_B, n), dtype=int)  # every replicate draws shower 1 twice
+    idx8 = np.ones(
+        (compare.BOOTSTRAP_B, n), dtype=int
+    )  # every replicate draws shower 1 twice
     idx7 = np.zeros((compare.BOOTSTRAP_B, n), dtype=int)
     stat = lambda s8, s7: compare._ratio(s8[0], s8[1]) / compare._ratio(s7[0], s7[1])
     value, lo, hi = compare._metric_values(stat, mats8, mats7, idx8, idx7)
@@ -131,9 +176,15 @@ def test_bootstrap_indices_shape_and_seed():
 
 
 def _two_codes(tmp_path, c8_scale=2.0, c8_dt=3.0, n=4):
-    p7 = _write(tmp_path / "c7", "c7", [_shower("c7", i, 10.0) for i in range(n)], block=0)
-    p8 = _write(tmp_path / "c8", "c8",
-                [_shower("c8", i, 10.0 * c8_scale, t_shift=c8_dt) for i in range(n)], block=0)
+    p7 = _write(
+        tmp_path / "c7", "c7", [_shower("c7", i, 10.0) for i in range(n)], block=0
+    )
+    p8 = _write(
+        tmp_path / "c8",
+        "c8",
+        [_shower("c8", i, 10.0 * c8_scale, t_shift=c8_dt) for i in range(n)],
+        block=0,
+    )
     c7 = compare.load_code("c7", [p7], CASE["id"])
     c8 = compare.load_code("c8", [p8], CASE["id"])
     return c7, c8
@@ -150,7 +201,12 @@ def test_metrics_exact_for_constant_ratios(tmp_path):
     assert len(dr) == 2
     assert math.isclose(dr[0]["value"], 2.0) and math.isclose(dr[0]["lo"], 2.0)
     assert math.isclose(dr[1]["value"], 2.0)
-    assert dr[0]["bin"] == {"r_lo_m": 0, "r_hi_m": 40, "az_lo_deg": 0.0, "az_hi_deg": 360.0}
+    assert dr[0]["bin"] == {
+        "r_lo_m": 0,
+        "r_hi_m": 40,
+        "az_lo_deg": 0.0,
+        "az_hi_deg": 360.0,
+    }
     assert dr[0]["n_c7"] == 4 and dr[0]["n_c8"] == 4
     # time shifted by +3 ns in C8
     tm = by["t_mean_diff_ns"]
@@ -166,14 +222,27 @@ def test_metrics_exact_for_constant_ratios(tmp_path):
 
 def test_azimuth_bins_entries_and_run_compare(tmp_path):
     case = dict(CASE, analysis={"radial_edges_m": [0, 40, 80], "azimuth_bins": 2})
-    p7 = _write(tmp_path / "c7", "c7", [_shower("c7", i, 10.0) for i in range(3)], case=case)
-    p8 = _write(tmp_path / "c8", "c8", [_shower("c8", i, 20.0) for i in range(3)], case=case)
+    p7 = _write(
+        tmp_path / "c7", "c7", [_shower("c7", i, 10.0) for i in range(3)], case=case
+    )
+    p8 = _write(
+        tmp_path / "c8", "c8", [_shower("c8", i, 20.0) for i in range(3)], case=case
+    )
     out = tmp_path / "metrics.json"
     compare.run_compare(case, [p7], [p8], out)
     data = json.loads(out.read_text())
-    az = [e for e in data["metrics"] if e["metric"] == "density_ratio" and e["bin"]["r_lo_m"] is None]
+    az = [
+        e
+        for e in data["metrics"]
+        if e["metric"] == "density_ratio" and e["bin"]["r_lo_m"] is None
+    ]
     assert len(az) == 2
-    assert az[0]["bin"] == {"r_lo_m": None, "r_hi_m": None, "az_lo_deg": 0.0, "az_hi_deg": 180.0}
+    assert az[0]["bin"] == {
+        "r_lo_m": None,
+        "r_hi_m": None,
+        "az_lo_deg": 0.0,
+        "az_hi_deg": 180.0,
+    }
     # zenith 0: both telescopes (x = 0 and 50 m) have azimuth 0 -> first bin holds all rows
     assert math.isclose(az[0]["value"], 2.0)
     assert az[1]["value"] is None  # empty bin

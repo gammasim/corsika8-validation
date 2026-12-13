@@ -7,23 +7,60 @@ import pytest
 from corsika8_validation.merge import MergeError, merge_case
 
 
-def write_block(raw, case_id, code, block, seed, shower_ids, *, status="done", cpu=2.0, wall=3.0,
-                summary=True):
+def write_block(
+    raw,
+    case_id,
+    code,
+    block,
+    seed,
+    shower_ids,
+    *,
+    status="done",
+    cpu=2.0,
+    wall=3.0,
+    summary=True,
+):
     bd = raw / "rev1" / case_id / code / f"block-{block:03d}"
     bd.mkdir(parents=True)
-    (bd / "provenance.json").write_text(json.dumps({
-        "status": status, "code": code, "block": block, "seed": seed, "case_id": case_id,
-        "cpu_s": cpu, "wall_s": wall}))
+    (bd / "provenance.json").write_text(
+        json.dumps(
+            {
+                "status": status,
+                "code": code,
+                "block": block,
+                "seed": seed,
+                "case_id": case_id,
+                "cpu_s": cpu,
+                "wall_s": wall,
+            }
+        )
+    )
     if summary:
-        pq.write_table(pa.table({
-            "code": [code] * 2, "case_id": [case_id] * 2, "block": [block] * 2,
-            "shower_id": [shower_ids[0]] * 2, "reuse_id": [0, 0], "photons": pa.array([5, 6], pa.int64()),
-        }), bd / "summary.parquet")
-        pq.write_table(pa.table({
-            "code": [code] * len(shower_ids), "case_id": [case_id] * len(shower_ids),
-            "block": [block] * len(shower_ids), "shower_id": pa.array(shower_ids, pa.int64()),
-            "nmax": [1.0] * len(shower_ids),
-        }), bd / "showers.parquet")
+        pq.write_table(
+            pa.table(
+                {
+                    "code": [code] * 2,
+                    "case_id": [case_id] * 2,
+                    "block": [block] * 2,
+                    "shower_id": [shower_ids[0]] * 2,
+                    "reuse_id": [0, 0],
+                    "photons": pa.array([5, 6], pa.int64()),
+                }
+            ),
+            bd / "summary.parquet",
+        )
+        pq.write_table(
+            pa.table(
+                {
+                    "code": [code] * len(shower_ids),
+                    "case_id": [case_id] * len(shower_ids),
+                    "block": [block] * len(shower_ids),
+                    "shower_id": pa.array(shower_ids, pa.int64()),
+                    "nmax": [1.0] * len(shower_ids),
+                }
+            ),
+            bd / "showers.parquet",
+        )
     return bd
 
 
@@ -41,7 +78,9 @@ def test_merge_two_blocks(tmp_path):
     assert rep["total"]["showers"] == 6
     sh = pq.read_table(out / "showers.parquet")
     assert sh.num_rows == 6
-    assert pq.read_table(out / "summary.parquet").num_rows == 6  # 2 rows per block, 3 blocks
+    assert (
+        pq.read_table(out / "summary.parquet").num_rows == 6
+    )  # 2 rows per block, 3 blocks
     saved = json.loads((out / "merge.json").read_text())
     assert saved["codes"]["c7"]["seeds"] == {"0": 11, "1": 12}
 

@@ -20,8 +20,8 @@ from corsika8_validation.gates import (
     worst,
 )
 
-
 # decide ---------------------------------------------------------------------
+
 
 def test_decide_inside_is_pass():
     assert decide(0.95, 1.05, 0.9, 1.1) == PASS
@@ -66,6 +66,7 @@ def test_decide_rejects_reversed_or_nonfinite():
 
 # tolerance_interval ---------------------------------------------------------
 
+
 def test_tolerance_ratio():
     lo, hi = tolerance_interval("ratio", 0.1)
     assert lo == pytest.approx(0.9)
@@ -77,7 +78,9 @@ def test_tolerance_difference():
 
 
 def test_tolerance_exact_around_expected():
-    assert tolerance_interval("exact", 2.0, expected=100) == pytest.approx((98.0, 102.0))
+    assert tolerance_interval("exact", 2.0, expected=100) == pytest.approx(
+        (98.0, 102.0)
+    )
 
 
 def test_tolerance_exact_requires_expected():
@@ -93,6 +96,7 @@ def test_tolerance_rejects_negative_tol_and_unknown_kind():
 
 
 # bootstrap_interval ---------------------------------------------------------
+
 
 def _mean_ratio(c7, c8):
     return float(np.mean(c8) / np.mean(c7))
@@ -162,6 +166,7 @@ def test_bootstrap_rejects_empty_group_and_bad_level():
 
 # select_matches -------------------------------------------------------------
 
+
 def test_select_r_max_matches_bins_ending_at_or_below_limit():
     select = {"r_max_m": 300}
     assert select_matches(select, {"r_lo_m": 175, "r_hi_m": 250})
@@ -191,6 +196,7 @@ def test_select_empty_matches_everything():
 
 # worst / evaluate -------------------------------------------------------------
 
+
 def test_worst_order():
     assert worst([PASS, INCONCLUSIVE]) == INCONCLUSIVE
     assert worst([INCONCLUSIVE, BLOCKED]) == BLOCKED
@@ -202,12 +208,21 @@ def test_worst_order():
 
 def test_exit_codes_match_design():
     assert EXIT_CODES == {
-        "PASS": 0, "FAIL": 1, "ERROR": 2, "BLOCKED": 3, "INCONCLUSIVE": 4, "RECORDED": 0,
+        "PASS": 0,
+        "FAIL": 1,
+        "ERROR": 2,
+        "BLOCKED": 3,
+        "INCONCLUSIVE": 4,
+        "RECORDED": 0,
     }
 
 
 def _metric(value, lo=None, hi=None, **bin_):
-    row = {"metric": "ratio_density", "bin": {"r_lo_m": 0, "r_hi_m": 75, **bin_}, "value": value}
+    row = {
+        "metric": "ratio_density",
+        "bin": {"r_lo_m": 0, "r_hi_m": 75, **bin_},
+        "value": value,
+    }
     if lo is not None:
         row["lo"] = lo
         row["hi"] = hi
@@ -220,7 +235,12 @@ def test_evaluate_pass_and_select_per_bin():
         _metric(1.0, 0.97, 1.03, r_lo_m=75, r_hi_m=125),
         _metric(1.3, 1.25, 1.35, r_lo_m=300, r_hi_m=350),
     ]
-    gate = {"metric": "ratio_density", "kind": "ratio", "tol": 0.1, "select": {"r_max_m": 300}}
+    gate = {
+        "metric": "ratio_density",
+        "kind": "ratio",
+        "tol": 0.1,
+        "select": {"r_max_m": 300},
+    }
     result = evaluate([gate], metrics)
     assert result["status"] == PASS
     bins = result["gates"][0]["bins"]
@@ -249,7 +269,12 @@ def test_evaluate_unmatched_gate_is_error():
 
 def test_evaluate_select_without_match_is_error():
     metrics = [_metric(1.0, 0.99, 1.01, r_lo_m=0, r_hi_m=75)]
-    gate = {"metric": "ratio_density", "kind": "ratio", "tol": 0.1, "select": {"r_min_m": 500}}
+    gate = {
+        "metric": "ratio_density",
+        "kind": "ratio",
+        "tol": 0.1,
+        "select": {"r_min_m": 500},
+    }
     assert evaluate([gate], metrics)["status"] == ERROR
 
 

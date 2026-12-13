@@ -1,5 +1,6 @@
 """Tests of the stage 3 site-input resolver (corsika8_validation.site_inputs)."""
 
+import itertools
 import json
 from pathlib import Path
 
@@ -49,7 +50,7 @@ def test_fit5_depth_anchor_round_trip():
 def test_fit5_is_monotonic_and_bounded():
     heights = [0.0, 1000.0, 5000.0, 10000.0, 15000.0, 25000.0, 60000.0]
     values = [si.fit5_thickness_gcm2(h) for h in heights]
-    assert all(a > b for a, b in zip(values, values[1:]))
+    assert all(a > b for a, b in itertools.pairwise(values))
     assert si.fit5_thickness_gcm2(120000.0) == 0.0
     with pytest.raises(si.SiteInputError):
         si.fit5_height_m(0.0)
@@ -57,7 +58,9 @@ def test_fit5_is_monotonic_and_bounded():
 
 def test_fixchi_time_shift_matches_level2_value():
     # level-2 muon runs: C7_TSHIFT_NS=372715.99 for 15001.15 m at 20 deg
-    assert si.c7_fixchi_time_shift_ns(15001.15, 20.0) == pytest.approx(372715.99, abs=0.01)
+    assert si.c7_fixchi_time_shift_ns(15001.15, 20.0) == pytest.approx(
+        372715.99, abs=0.01
+    )
 
 
 def test_table_height_interpolation_nodes_and_range():
@@ -117,8 +120,14 @@ def _synthetic_resolved(ecut_gamma=0.02):
         "observation_level_m": entry(2156.0, "m", "o"),
         "atmosphere": {"c7_file": "atm.dat", "source": "a", "sha256": "0"},
         "telescopes": [
-            {"element": "LSTN-01", "x_m": -70.91, "y_m": -52.35, "z_m": 45.0,
-             "sphere_radius_m": 12.5, "source": {"position": "p", "sphere_radius": "r"}},
+            {
+                "element": "LSTN-01",
+                "x_m": -70.91,
+                "y_m": -52.35,
+                "z_m": 45.0,
+                "sphere_radius_m": 12.5,
+                "source": {"position": "p", "sphere_radius": "r"},
+            },
         ],
         "ecuts_gev": entry([0.3, 0.1, 0.02, ecut_gamma], "GeV", "e"),
         "cwavlg_nm": entry([240.0, 1000.0], "nm", "w"),
@@ -152,14 +161,20 @@ def test_ecuts_gamma_electron_mismatch_is_unmatched():
 
 def test_overrides_turn_items_into_overridden_and_unblock():
     overrides = {
-        "c8": {"magnet": ["--magnet-diagnostic", "30.909", "23.409"],
-               "arrang": ["--arrang-diagnostic", "0"],
-               "max_deflection_angle": 0.001},
+        "c8": {
+            "magnet": ["--magnet-diagnostic", "30.909", "23.409"],
+            "arrang": ["--arrang-diagnostic", "0"],
+            "max_deflection_angle": 0.001,
+        },
         "c7": {"ecuts": [0.3, 0.1, 1.0, 1.0]},
     }
     matched = si.match(_synthetic_resolved(), overrides=overrides)
     assert matched["items"]["magnet"]["status"] == si.STATUS_OVERRIDDEN
-    assert matched["items"]["magnet"]["c8"] == ["--magnet-diagnostic", "30.909", "23.409"]
+    assert matched["items"]["magnet"]["c8"] == [
+        "--magnet-diagnostic",
+        "30.909",
+        "23.409",
+    ]
     assert matched["items"]["ecuts"]["status"] == si.STATUS_OVERRIDDEN
     assert matched["items"]["ecuts"]["c7"] == [0.3, 0.1, 1.0, 1.0]
     assert matched["overrides_unused"] == ["max_deflection_angle"]
@@ -167,8 +182,11 @@ def test_overrides_turn_items_into_overridden_and_unblock():
 
 
 def test_run_items_viewcone_and_cscat():
-    run = {"viewcone_deg": [0.0, 0.0], "core_scatter": [10, 150.0],
-           "energy_range_gev": [100.0, 100.0]}
+    run = {
+        "viewcone_deg": [0.0, 0.0],
+        "core_scatter": [10, 150.0],
+        "energy_range_gev": [100.0, 100.0],
+    }
     items = si.match(_synthetic_resolved(), run=run)["items"]
     assert items["viewcone"]["status"] == si.STATUS_MATCHED
     assert items["cscat"]["c8"][:2] == ["--cher-scatter-n", "10"]
@@ -179,7 +197,11 @@ def test_run_items_viewcone_and_cscat():
 
 
 def test_run_items_hadronic_and_phip():
-    run = {"hadronic_model": "EPOS-LHC-R", "transition_gev": 79.4328, "azimuth_deg": 0.0}
+    run = {
+        "hadronic_model": "EPOS-LHC-R",
+        "transition_gev": 79.4328,
+        "azimuth_deg": 0.0,
+    }
     items = si.match(_synthetic_resolved(), run=run)["items"]
     assert items["hadronic"]["c8"] == ["-M", "EPOS-LHC-R", "-T", "79.4328"]
     # geomagnetic alignment is not expressible in C8 (rotation -4.3 deg here)
@@ -240,8 +262,11 @@ def test_south_values(south):
 @requires_models
 def test_sources_are_model_relative_and_exist(north):
     root = si._model_root(MODELS)
-    sources = [north["observation_level_m"]["source"], north["atmosphere"]["source"],
-               north["telescopes"][0]["source"]["position"]]
+    sources = [
+        north["observation_level_m"]["source"],
+        north["atmosphere"]["source"],
+        north["telescopes"][0]["source"]["position"],
+    ]
     for rel in sources:
         assert (root / rel).is_file(), rel
 
@@ -258,7 +283,11 @@ def test_default_layout_satisfies_sphere_height(site):
 def test_atmosphere_table_height_north(north):
     root = si._model_root(MODELS)
     alt, thick = si.read_atmosphere_table(
-        root / "model_parameters" / "OBS-North" / "atmospheric_profile" / "atmospheric_profile-1.0.0.ecsv"
+        root
+        / "model_parameters"
+        / "OBS-North"
+        / "atmospheric_profile"
+        / "atmospheric_profile-1.0.0.ecsv"
     )
     height = si.table_height_m(135.794, alt, thick)
     assert 14000.0 < height < 16000.0
@@ -276,15 +305,21 @@ def test_match_north_default_is_blocked(north):
 
 @requires_models
 def test_match_north_with_diagnostic_override_unblocks(north):
-    overrides = {"c8": {"magnet": ["--diagnostic-magnet"], "arrang": ["--diagnostic-arrang"]}}
+    overrides = {
+        "c8": {"magnet": ["--diagnostic-magnet"], "arrang": ["--diagnostic-arrang"]}
+    }
     assert si.blocked_reasons(si.match(north, overrides=overrides)) == []
 
 
 @requires_models
 def test_main_resolve_and_check(tmp_path):
     out = tmp_path / "resolved-inputs.json"
-    assert si.main(["inputs", "--site", "North", "--model-version", "8.0.0",
-                    "--out", str(out)]) == 0
+    assert (
+        si.main(
+            ["inputs", "--site", "North", "--model-version", "8.0.0", "--out", str(out)]
+        )
+        == 0
+    )
     data = json.loads(out.read_text())
     assert data["schema"] == si.SCHEMA
     # the default North case is blocked on the C8 field and rotation items

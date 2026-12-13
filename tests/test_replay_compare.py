@@ -4,7 +4,11 @@ import math
 import pytest
 
 from corsika8_validation.replay_compare import compare_files, compare_tables
-from corsika8_validation.segments import Bunch, read_emission_table, write_emission_table
+from corsika8_validation.segments import (
+    Bunch,
+    read_emission_table,
+    write_emission_table,
+)
 
 METRICS = [
     "substep_count_mismatches",
@@ -61,8 +65,12 @@ def test_entries_have_lo_equal_hi_equal_value(tmp_path):
 
 
 def test_relative_yield_difference(tmp_path):
-    a = _write(tmp_path, "a", [_bunch(photons=1.0), _bunch(substep=2, photons=1.0)], {0: 2})
-    b = _write(tmp_path, "b", [_bunch(photons=1.01), _bunch(substep=2, photons=1.0)], {0: 2})
+    a = _write(
+        tmp_path, "a", [_bunch(photons=1.0), _bunch(substep=2, photons=1.0)], {0: 2}
+    )
+    b = _write(
+        tmp_path, "b", [_bunch(photons=1.01), _bunch(substep=2, photons=1.0)], {0: 2}
+    )
     metrics, _ = compare_tables(read_emission_table(a), read_emission_table(b))
     assert _values(metrics)["yield_rel_diff_max"] == pytest.approx(0.01 / 2.0)
 
@@ -100,12 +108,24 @@ def test_bunch_at_different_substep_counts_as_mismatch(tmp_path):
 
 def test_near_threshold_sin2_only_uses_small_angles(tmp_path):
     # near threshold: cos close to 1 (sin2 ~ 6e-4); far: cos = 0.5 (sin2 = 0.75)
-    a = _write(tmp_path, "a", [_bunch(substep=1, cos=0.9997), _bunch(substep=2, cos=0.5)], {0: 2})
-    b = _write(tmp_path, "b", [_bunch(substep=1, cos=0.9997 + 1e-6), _bunch(substep=2, cos=0.4)], {0: 2})
+    a = _write(
+        tmp_path,
+        "a",
+        [_bunch(substep=1, cos=0.9997), _bunch(substep=2, cos=0.5)],
+        {0: 2},
+    )
+    b = _write(
+        tmp_path,
+        "b",
+        [_bunch(substep=1, cos=0.9997 + 1e-6), _bunch(substep=2, cos=0.4)],
+        {0: 2},
+    )
     metrics, summary = compare_tables(read_emission_table(a), read_emission_table(b))
     values = _values(metrics)
     expected = abs((1 - (0.9997) ** 2) - (1 - (0.9997 + 1e-6) ** 2))
-    assert values["sin2_absdiff_max_near_threshold"] == pytest.approx(expected, rel=1e-9)
+    assert values["sin2_absdiff_max_near_threshold"] == pytest.approx(
+        expected, rel=1e-9
+    )
     assert summary.near_threshold_bunches == 1
     # the far bunch dominates cos_cone but not the near-threshold sin2 metric
     assert values["cos_cone_absdiff_max"] == pytest.approx(0.1)
@@ -122,7 +142,7 @@ def test_compare_files_writes_metrics_json(tmp_path):
     a = _write(tmp_path, "a", [_bunch()], {0: 1})
     b = _write(tmp_path, "b", [_bunch(photons=1.5)], {0: 1})
     out = tmp_path / "metrics.json"
-    metrics, summary = compare_files(a, b, out)
+    _metrics, _summary = compare_files(a, b, out)
     data = json.loads(out.read_text())
     assert [d["metric"] for d in data] == METRICS
     assert data[2]["value"] == pytest.approx(0.5)

@@ -21,7 +21,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from .cards import ConfigError, find_case, load_case
-from .execute import PROVENANCE, SUMMARY, Env, read_provenance, resolve_revision
+from .execute import SUMMARY, Env, read_provenance, resolve_revision
 from .seeds import n_blocks
 
 SHOWERS = "showers.parquet"
@@ -67,7 +67,9 @@ def _in_range(values: np.ndarray, lo: int, hi: int) -> bool:
     return bool(values.size == 0 or (values.min() >= lo and values.max() < hi))
 
 
-def merge_code(code: str, blocks: dict[int, Path], block_size: int | None = None) -> tuple[CodeMerge, list[pa.Table], list[pa.Table]]:
+def merge_code(
+    code: str, blocks: dict[int, Path], block_size: int | None = None
+) -> tuple[CodeMerge, list[pa.Table], list[pa.Table]]:
     """Read the complete blocks of one code, checking seeds, shower ids and block numbers."""
     res = CodeMerge(code=code)
     summaries, showers = [], []
@@ -80,14 +82,20 @@ def merge_code(code: str, blocks: dict[int, Path], block_size: int | None = None
             res.incomplete[block] = reason
             continue
         if prov.get("code") != code or prov.get("block") != block:
-            raise MergeError(f"{bd}: provenance says code {prov.get('code')} block {prov.get('block')}")
+            raise MergeError(
+                f"{bd}: provenance says code {prov.get('code')} block {prov.get('block')}"
+            )
         seed = int(prov["seed"])
         if seed in seen_seed:
-            raise MergeError(f"{code}: seed {seed} used by blocks {seen_seed[seed]} and {block}")
+            raise MergeError(
+                f"{code}: seed {seed} used by blocks {seen_seed[seed]} and {block}"
+            )
         seen_seed[seed] = block
         sh = pq.read_table(bd / SHOWERS)
         ids = sh.column("shower_id").to_numpy()
-        if block_size is not None and not _in_range(ids, block * block_size, (block + 1) * block_size):
+        if block_size is not None and not _in_range(
+            ids, block * block_size, (block + 1) * block_size
+        ):
             raise MergeError(f"{bd}: shower ids outside block {block}")
         for sid in ids.tolist():
             if sid in seen_shower:
@@ -107,16 +115,28 @@ def merge_code(code: str, blocks: dict[int, Path], block_size: int | None = None
     return res, summaries, showers
 
 
-def merge_case(case_id: str, raw_root: Path, revision: str, out: Path, *, codes: list[str] | None = None,
-               block_size: int | None = None, expected_blocks: int | None = None) -> dict:
+def merge_case(
+    case_id: str,
+    raw_root: Path,
+    revision: str,
+    out: Path,
+    *,
+    codes: list[str] | None = None,
+    block_size: int | None = None,
+    expected_blocks: int | None = None,
+) -> dict:
     """Merge all codes found under ``raw_root/revision/case_id``; writes files into ``out``."""
     case_dir = Path(raw_root) / revision / case_id
     if codes is None:
         codes = [c for c in KNOWN_CODES if (case_dir / c).is_dir()]
     if not codes:
         raise MergeError(f"no code directories under {case_dir}")
-    report: dict = {"case_id": case_id, "revision": revision,
-                    "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "codes": {}}
+    report: dict = {
+        "case_id": case_id,
+        "revision": revision,
+        "created": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "codes": {},
+    }
     all_s, all_h = [], []
     for code in codes:
         blocks = {}
@@ -127,13 +147,20 @@ def merge_case(case_id: str, raw_root: Path, revision: str, out: Path, *, codes:
                 if n is not None and d.is_dir():
                     blocks[n] = d
         res, s, h = merge_code(code, blocks, block_size)
-        expected = list(range(expected_blocks)) if expected_blocks is not None else sorted(blocks)
+        expected = (
+            list(range(expected_blocks))
+            if expected_blocks is not None
+            else sorted(blocks)
+        )
         missing = [b for b in expected if b not in res.used]
         report["codes"][code] = {
-            "blocks_used": res.used, "blocks_missing": missing,
+            "blocks_used": res.used,
+            "blocks_missing": missing,
             "blocks_incomplete": {str(k): v for k, v in sorted(res.incomplete.items())},
             "seeds": {str(k): v for k, v in sorted(res.seeds.items())},
-            "showers": res.showers, "cpu_s": round(res.cpu_s, 3), "wall_s": round(res.wall_s, 3),
+            "showers": res.showers,
+            "cpu_s": round(res.cpu_s, 3),
+            "wall_s": round(res.wall_s, 3),
         }
         all_s += s
         all_h += h
@@ -152,7 +179,9 @@ def merge_case(case_id: str, raw_root: Path, revision: str, out: Path, *, codes:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="c8val merge", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(
+        prog="c8val merge", description=__doc__.splitlines()[0]
+    )
     ap.add_argument("--case", required=True, help="case file or case id")
     ap.add_argument("--revision", default=None)
     ap.add_argument("--out", required=True, type=Path)
@@ -164,12 +193,21 @@ def main(argv: list[str]) -> int:
         revision = resolve_revision(env, args.revision)
         bs = int(case["block_size"])
         total = n_blocks(int(case["showers"]), bs)
-        report = merge_case(case["id"], env.raw, revision, args.out.resolve(), codes=args.codes,
-                            block_size=bs, expected_blocks=total)
+        report = merge_case(
+            case["id"],
+            env.raw,
+            revision,
+            args.out.resolve(),
+            codes=args.codes,
+            block_size=bs,
+            expected_blocks=total,
+        )
     except (ConfigError, MergeError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2
     for code, v in report["codes"].items():
-        print(f"{code}: blocks {len(v['blocks_used'])}/{n_blocks(int(case['showers']), bs)} "
-              f"showers {v['showers']} missing {v['blocks_missing']}")
+        print(
+            f"{code}: blocks {len(v['blocks_used'])}/{n_blocks(int(case['showers']), bs)} "
+            f"showers {v['showers']} missing {v['blocks_missing']}"
+        )
     return 0

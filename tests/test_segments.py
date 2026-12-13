@@ -23,12 +23,32 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "segments"
 
 def _segment(**overrides) -> Segment:
     """Vertical electron step, 0.5 m long, constant index."""
-    values = dict(
-        event_id=1, track_id=1, segment=0, pdg=11, charge=-1, mass_gev=0.000511,
-        x0=0.0, y0=0.0, z0=3000.0, x1=0.0, y1=0.0, z1=2999.5,
-        ux=0.0, uy=0.0, uz=-1.0, e0=1.0, e1=0.99, t0=0.0, t1=1.0,
-        path_length=0.5, weight=1.0, n0=1.0003, n1=1.0003, flags=4,
-    )
+    values = {
+        "event_id": 1,
+        "track_id": 1,
+        "segment": 0,
+        "pdg": 11,
+        "charge": -1,
+        "mass_gev": 0.000511,
+        "x0": 0.0,
+        "y0": 0.0,
+        "z0": 3000.0,
+        "x1": 0.0,
+        "y1": 0.0,
+        "z1": 2999.5,
+        "ux": 0.0,
+        "uy": 0.0,
+        "uz": -1.0,
+        "e0": 1.0,
+        "e1": 0.99,
+        "t0": 0.0,
+        "t1": 1.0,
+        "path_length": 0.5,
+        "weight": 1.0,
+        "n0": 1.0003,
+        "n1": 1.0003,
+        "flags": 4,
+    }
     values.update(overrides)
     return Segment(**values)
 
@@ -60,7 +80,7 @@ def test_synthetic_fixture_is_valid_and_round_trips(tmp_path):
 
 
 def test_make_synthetic_is_valid():
-    segments, meta = make_synthetic()
+    segments, _meta = make_synthetic()
     assert check_segments(segments) == []
     assert all(s.flags & 4 for s in segments)
 
@@ -133,7 +153,17 @@ def test_time_must_not_go_back_between_segments():
 
 def test_particle_identity_must_not_change_within_track():
     a = _segment(segment=0)
-    b = _segment(segment=1, pdg=-11, charge=1, z0=2999.5, z1=2999.0, t0=1.0, t1=2.0, e0=0.99, e1=0.98)
+    b = _segment(
+        segment=1,
+        pdg=-11,
+        charge=1,
+        z0=2999.5,
+        z1=2999.0,
+        t0=1.0,
+        t1=2.0,
+        e0=0.99,
+        e1=0.98,
+    )
     assert any("identity" in i for i in _issues(a, b))
 
 
@@ -214,5 +244,7 @@ def test_cli_validate_and_synth(tmp_path, capsys):
     fields[12] = "0.5"  # ux no longer unit
     text[1] = ",".join(fields)
     bad.write_text("\n".join(text) + "\n")
-    (tmp_path / "bad.meta.json").write_text((tmp_path / "synthetic.meta.json").read_text())
+    (tmp_path / "bad.meta.json").write_text(
+        (tmp_path / "synthetic.meta.json").read_text()
+    )
     assert main(["validate", str(bad)]) == 2

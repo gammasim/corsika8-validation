@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .gates import BLOCKED, ERROR, FAIL, INCONCLUSIVE, PASS
+from .gates import BLOCKED, ERROR, FAIL, INCONCLUSIVE
 
 UNRESOLVED = (FAIL, INCONCLUSIVE, ERROR, BLOCKED)
 
@@ -33,12 +33,17 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|")
 
 
-def _row(metric: str, bin_: str, value: Any, lo: Any, hi: Any, tolerance: str, verdict: str) -> str:
+def _row(
+    metric: str, bin_: str, value: Any, lo: Any, hi: Any, tolerance: str, verdict: str
+) -> str:
     cells = [metric, bin_, _fmt(value), _interval(lo, hi), tolerance, verdict]
     return "| " + " | ".join(_cell(c) for c in cells) + " |"
 
 
-HEADER = ["| Metric | Bin | Value | Interval (95 %) | Tolerance | Verdict |", "|---|---|---|---|---|---|"]
+HEADER = [
+    "| Metric | Bin | Value | Interval (95 %) | Tolerance | Verdict |",
+    "|---|---|---|---|---|---|",
+]
 
 
 def _case_section(entry: dict[str, Any], result: dict[str, Any] | None) -> list[str]:
@@ -56,17 +61,44 @@ def _case_section(entry: dict[str, Any], result: dict[str, Any] | None) -> list[
             if gate.get("select"):
                 tol += " " + _bin(gate["select"])
             if not gate["bins"]:
-                lines.append(_row(label, gate.get("message", "-"), None, None, None, tol, gate["status"]))
+                lines.append(
+                    _row(
+                        label,
+                        gate.get("message", "-"),
+                        None,
+                        None,
+                        None,
+                        tol,
+                        gate["status"],
+                    )
+                )
             for b in gate["bins"]:
-                lines.append(_row(
-                    label, _bin(b["bin"]), b["value"], b["lo"], b["hi"],
-                    _interval(b["tlo"], b["thi"]), b["status"],
-                ))
+                lines.append(
+                    _row(
+                        label,
+                        _bin(b["bin"]),
+                        b["value"],
+                        b["lo"],
+                        b["hi"],
+                        _interval(b["tlo"], b["thi"]),
+                        b["status"],
+                    )
+                )
         lines.append("")
     if result.get("recorded"):
         lines += ["Recorded (report only):", "", HEADER[0], HEADER[1]]
         for r in result["recorded"]:
-            lines.append(_row(r["metric"], _bin(r["bin"]), r["value"], r["lo"], r["hi"], "-", r["status"]))
+            lines.append(
+                _row(
+                    r["metric"],
+                    _bin(r["bin"]),
+                    r["value"],
+                    r["lo"],
+                    r["hi"],
+                    "-",
+                    r["status"],
+                )
+            )
         lines.append("")
     return lines
 
@@ -101,7 +133,9 @@ def render(summary: dict[str, Any], results: dict[str, dict[str, Any] | None]) -
     for entry in summary["cases"]:
         result = results.get(entry["id"]) or {}
         stage = result.get("stage", "-")
-        lines.append(f"| `{entry['id']}` {entry['name']} | {stage} | {entry['status']} |")
+        lines.append(
+            f"| `{entry['id']}` {entry['name']} | {stage} | {entry['status']} |"
+        )
     lines.append("")
 
     for entry in summary["cases"]:
@@ -119,7 +153,9 @@ def write_report(results_dir: str | Path, out_file: str | Path) -> Path:
     results: dict[str, dict[str, Any] | None] = {}
     for entry in summary["cases"]:
         path = root / entry["result"]
-        results[entry["id"]] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+        results[entry["id"]] = (
+            json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+        )
     out = Path(out_file)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(summary, results), encoding="utf-8")

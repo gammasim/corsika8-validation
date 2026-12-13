@@ -9,12 +9,14 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import itertools
 import json
 import math
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 SCHEMA_SEGMENTS = "c8val-segments"
 SCHEMA_EMISSION = "c8val-emission"
@@ -31,15 +33,49 @@ FLAG_SYNTHETIC = 4
 KNOWN_FLAGS = FLAG_END_DIRECTIONS_UNAVAILABLE | FLAG_INDEX_UNAVAILABLE | FLAG_SYNTHETIC
 
 SEGMENT_COLUMNS = (
-    "event_id", "track_id", "segment", "pdg", "charge", "mass_gev",
-    "x0", "y0", "z0", "x1", "y1", "z1", "ux", "uy", "uz", "e0", "e1",
-    "t0", "t1", "path_length", "weight", "n0", "n1", "flags",
+    "event_id",
+    "track_id",
+    "segment",
+    "pdg",
+    "charge",
+    "mass_gev",
+    "x0",
+    "y0",
+    "z0",
+    "x1",
+    "y1",
+    "z1",
+    "ux",
+    "uy",
+    "uz",
+    "e0",
+    "e1",
+    "t0",
+    "t1",
+    "path_length",
+    "weight",
+    "n0",
+    "n1",
+    "flags",
 )
 EMISSION_COLUMNS = (
-    "event_id", "track_id", "segment", "substep", "photons",
-    "x", "y", "z", "t", "cx", "cy", "cz", "cos_cone",
+    "event_id",
+    "track_id",
+    "segment",
+    "substep",
+    "photons",
+    "x",
+    "y",
+    "z",
+    "t",
+    "cx",
+    "cy",
+    "cz",
+    "cos_cone",
 )
-_INT_SEGMENT_COLUMNS = frozenset({"event_id", "track_id", "segment", "pdg", "charge", "flags"})
+_INT_SEGMENT_COLUMNS = frozenset(
+    {"event_id", "track_id", "segment", "pdg", "charge", "flags"}
+)
 _INT_EMISSION_COLUMNS = frozenset({"event_id", "track_id", "segment", "substep"})
 
 DIRECTION_TOL = 1e-6
@@ -162,8 +198,17 @@ def check_meta(meta: Any) -> list[str]:
     if not isinstance(meta, dict):
         return ["metadata is not a JSON object"]
     issues = []
-    for key in ("schema", "version", "generator", "source", "frame", "time_zero",
-                "atmosphere", "observation_level_m", "units"):
+    for key in (
+        "schema",
+        "version",
+        "generator",
+        "source",
+        "frame",
+        "time_zero",
+        "atmosphere",
+        "observation_level_m",
+        "units",
+    ):
         if key not in meta:
             issues.append(f"metadata key {key!r} missing")
     if meta.get("schema") != SCHEMA_SEGMENTS:
@@ -175,7 +220,9 @@ def check_meta(meta: Any) -> list[str]:
     if meta.get("units") != UNITS:
         issues.append(f"units must be {UNITS}")
     source = meta.get("source")
-    if not isinstance(source, dict) or not {"file", "sha256", "code_revision"} <= set(source):
+    if not isinstance(source, dict) or not {"file", "sha256", "code_revision"} <= set(
+        source
+    ):
         issues.append("source needs keys file, sha256, code_revision")
     atmosphere = meta.get("atmosphere")
     if not isinstance(atmosphere, dict) or not {"file", "sha256"} <= set(atmosphere):
@@ -291,14 +338,22 @@ def check_segments(segments: Sequence[Segment]) -> list[str]:
         where = f"event {event_id}, track {track_id}"
         numbers = [s.segment for s in items]
         if numbers != list(range(len(items))):
-            issues.append(f"{where}: segment numbers must be 0..{len(items) - 1} in order")
+            issues.append(
+                f"{where}: segment numbers must be 0..{len(items) - 1} in order"
+            )
             continue
-        for prev, cur in zip(items, items[1:]):
+        for prev, cur in itertools.pairwise(items):
             here = f"{where}, segment {cur.segment}"
-            if (cur.pdg, cur.charge, cur.mass_gev) != (prev.pdg, prev.charge, prev.mass_gev):
+            if (cur.pdg, cur.charge, cur.mass_gev) != (
+                prev.pdg,
+                prev.charge,
+                prev.mass_gev,
+            ):
                 issues.append(f"{here}: particle identity changes within a track")
             if cur.t0 < prev.t1 - TIME_TOL_NS:
-                issues.append(f"{here}: t0 earlier than the end of the previous segment")
+                issues.append(
+                    f"{here}: t0 earlier than the end of the previous segment"
+                )
             if cur.e0 > prev.e1 + ENERGY_TOL_GEV:
                 issues.append(f"{here}: energy increases between segments")
     return issues
@@ -360,7 +415,9 @@ def _parse_float(text: str, column: str, line: int) -> float:
         raise TableError(f"line {line}: {column} is not a number: {text!r}") from exc
 
 
-def write_segment_table(csv_path: str | Path, segments: Sequence[Segment], meta: dict[str, Any]) -> None:
+def write_segment_table(
+    csv_path: str | Path, segments: Sequence[Segment], meta: dict[str, Any]
+) -> None:
     """Write `<name>.csv` and `<name>.meta.json`; refuses invalid content."""
     issues = check_segments(segments) + check_meta(meta)
     if issues:
@@ -375,7 +432,9 @@ def write_segment_table(csv_path: str | Path, segments: Sequence[Segment], meta:
     write_json(sidecar_path(path), meta)
 
 
-def read_segment_table(csv_path: str | Path, *, validate: bool = True) -> tuple[list[Segment], dict[str, Any]]:
+def read_segment_table(
+    csv_path: str | Path, *, validate: bool = True
+) -> tuple[list[Segment], dict[str, Any]]:
     """Read a segment table and its sidecar; validates unless `validate` is False."""
     path = Path(csv_path)
     segments: list[Segment] = []
@@ -383,13 +442,17 @@ def read_segment_table(csv_path: str | Path, *, validate: bool = True) -> tuple[
         reader = csv.reader(handle)
         header = next(reader, None)
         if header is None or tuple(header) != SEGMENT_COLUMNS:
-            raise TableError(f"{path}: columns must be {list(SEGMENT_COLUMNS)}, got {header}")
+            raise TableError(
+                f"{path}: columns must be {list(SEGMENT_COLUMNS)}, got {header}"
+            )
         for row in reader:
             if not row:
                 continue
             line = reader.line_num
             if len(row) != len(SEGMENT_COLUMNS):
-                raise TableError(f"{path}: line {line} has {len(row)} fields, expected {len(SEGMENT_COLUMNS)}")
+                raise TableError(
+                    f"{path}: line {line} has {len(row)} fields, expected {len(SEGMENT_COLUMNS)}"
+                )
             values: dict[str, Any] = {}
             for column, text in zip(SEGMENT_COLUMNS, row):
                 if column in _INT_SEGMENT_COLUMNS:
@@ -404,7 +467,9 @@ def read_segment_table(csv_path: str | Path, *, validate: bool = True) -> tuple[
     if validate:
         issues = check_segments(segments) + check_meta(meta)
         if issues:
-            raise TableError(f"{path}: invalid segment table:\n  " + "\n  ".join(issues))
+            raise TableError(
+                f"{path}: invalid segment table:\n  " + "\n  ".join(issues)
+            )
     return segments, meta
 
 
@@ -457,7 +522,9 @@ def read_emission_table(csv_path: str | Path) -> EmissionTable:
         reader = csv.reader(handle)
         header = next(reader, None)
         if header is None or tuple(header) != EMISSION_COLUMNS:
-            raise TableError(f"{path}: columns must be {list(EMISSION_COLUMNS)}, got {header}")
+            raise TableError(
+                f"{path}: columns must be {list(EMISSION_COLUMNS)}, got {header}"
+            )
         for row in reader:
             if not row:
                 continue
@@ -480,7 +547,9 @@ def read_emission_table(csv_path: str | Path) -> EmissionTable:
         if issues:
             raise TableError(f"{path}: " + "; ".join(issues))
         for entry in meta["segments"]:
-            info[(int(entry["event_id"]), int(entry["track_id"]), int(entry["segment"]))] = entry
+            info[
+                (int(entry["event_id"]), int(entry["track_id"]), int(entry["segment"]))
+            ] = entry
     issues = check_bunches(bunches)
     if issues:
         raise TableError(f"{path}: invalid emission table:\n  " + "\n  ".join(issues))
@@ -491,24 +560,36 @@ def read_emission_table(csv_path: str | Path) -> EmissionTable:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="c8val segments", description="Stage-2 identical-track tools.")
+    parser = argparse.ArgumentParser(
+        prog="c8val segments", description="Stage-2 identical-track tools."
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    validate = sub.add_parser("validate", help="validate a segment table and its sidecar")
+    validate = sub.add_parser(
+        "validate", help="validate a segment table and its sidecar"
+    )
     validate.add_argument("segments")
 
     synth = sub.add_parser("synth", help="write the synthetic segment fixtures")
     synth.add_argument("--out", required=True)
 
-    convert = sub.add_parser("convert-c7", help="convert a C7 CERENK dump to segment and emission tables")
+    convert = sub.add_parser(
+        "convert-c7", help="convert a C7 CERENK dump to segment and emission tables"
+    )
     convert.add_argument("dump")
     convert.add_argument("--out", required=True)
     convert.add_argument("--event-id", type=int, default=1)
     convert.add_argument("--c7-revision", default="911998f6")
-    convert.add_argument("--atmosphere", default=None, help="atmosphere file used by the C7 run")
-    convert.add_argument("--observation-level-m", type=float, default=OBSERVATION_LEVEL_M)
+    convert.add_argument(
+        "--atmosphere", default=None, help="atmosphere file used by the C7 run"
+    )
+    convert.add_argument(
+        "--observation-level-m", type=float, default=OBSERVATION_LEVEL_M
+    )
 
-    reference = sub.add_parser("reference", help="emit the CERENK sub-step reference for a segment table")
+    reference = sub.add_parser(
+        "reference", help="emit the CERENK sub-step reference for a segment table"
+    )
     reference.add_argument("segments")
     reference.add_argument("--out", required=True)
     reference.add_argument("--cersiz", type=float, default=5.0)
@@ -572,7 +653,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "compare":
             from .replay_compare import compare_files
 
-            metrics, summary = compare_files(args.a, args.b, args.out, near_threshold_sin2=args.near_threshold_sin2)
+            metrics, summary = compare_files(
+                args.a, args.b, args.out, near_threshold_sin2=args.near_threshold_sin2
+            )
             print(summary)
             for entry in metrics:
                 print(f"{entry['metric']}: {entry['value']}")

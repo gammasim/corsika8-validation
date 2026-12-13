@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import argparse
-import shlex
 import shutil
 import subprocess
 import sys
@@ -19,7 +18,13 @@ from .seeds import n_blocks
 REQUEST_MEMORY = "4GB"  # PROPOSAL tables and one 50-shower block
 REQUEST_DISK = "10GB"
 MAX_RUNTIME_HOURS = 12
-ENV_KEYS = ("C8VAL_WORKSPACE", "C8VAL_IMAGES", "C8VAL_RAW", "C8VAL_TABLES", "C8VAL_PROPOSAL")
+ENV_KEYS = (
+    "C8VAL_WORKSPACE",
+    "C8VAL_IMAGES",
+    "C8VAL_RAW",
+    "C8VAL_TABLES",
+    "C8VAL_PROPOSAL",
+)
 TEMPLATE = "block.sub.template"
 JOB_SCRIPT = "block.sh"
 
@@ -29,7 +34,9 @@ def job_order(cases: list[dict]) -> list[dict]:
     return sorted(cases, key=lambda c: float(c["energy_gev"]) * float(c["showers"]))
 
 
-def jobs_for(cases: list[dict], codes: list[str], blocks: dict[str, int | None]) -> list[tuple[dict, str, int]]:
+def jobs_for(
+    cases: list[dict], codes: list[str], blocks: dict[str, int | None]
+) -> list[tuple[dict, str, int]]:
     """(case, code, block) in submission order; ``blocks`` maps case id to the block count or None."""
     out = []
     for case in job_order(cases):
@@ -57,12 +64,16 @@ def log_dir_of(env: Env, revision: str, case_id: str) -> Path:
     return env.raw / revision / case_id / "condor"
 
 
-def render_submit(jobs: list[tuple[dict, str, int]], *, env: Env, revision: str, template: Path) -> str:
+def render_submit(
+    jobs: list[tuple[dict, str, int]], *, env: Env, revision: str, template: Path
+) -> str:
     """Submit file text for the jobs (paths are absolute: the pool does not transfer files)."""
     values = _env_values(env)
     for k, v in values.items():
         if " " in v or '"' in v or "'" in v:
-            raise ConfigError(f"{k} contains spaces or quotes; HTCondor environment cannot carry it")
+            raise ConfigError(
+                f"{k} contains spaces or quotes; HTCondor environment cannot carry it"
+            )
     environment = " ".join(f"{k}={v}" for k, v in values.items())
     lines = []
     for case, code, block in jobs:
@@ -88,13 +99,35 @@ def render_submit(jobs: list[tuple[dict, str, int]], *, env: Env, revision: str,
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="c8val submit", description=__doc__.splitlines()[0])
-    ap.add_argument("--case", action="append", required=True, help="case file or id (repeatable)")
-    ap.add_argument("--codes", nargs="+", default=["c7", "c8"], choices=["c7", "c7-generic", "c7-opt", "c8"])
-    ap.add_argument("--blocks", type=int, default=None, help="number of blocks per case and code (default all)")
+    ap = argparse.ArgumentParser(
+        prog="c8val submit", description=__doc__.splitlines()[0]
+    )
+    ap.add_argument(
+        "--case", action="append", required=True, help="case file or id (repeatable)"
+    )
+    ap.add_argument(
+        "--codes",
+        nargs="+",
+        default=["c7", "c8"],
+        choices=["c7", "c7-generic", "c7-opt", "c8"],
+    )
+    ap.add_argument(
+        "--blocks",
+        type=int,
+        default=None,
+        help="number of blocks per case and code (default all)",
+    )
     ap.add_argument("--revision", default=None)
-    ap.add_argument("--only-missing", action="store_true", help="skip blocks whose provenance is done")
-    ap.add_argument("--dry-run", action="store_true", help="print the submit file, write and submit nothing")
+    ap.add_argument(
+        "--only-missing",
+        action="store_true",
+        help="skip blocks whose provenance is done",
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print the submit file, write and submit nothing",
+    )
     args = ap.parse_args(argv)
     env = Env.from_environ()
     try:
@@ -106,12 +139,20 @@ def main(argv: list[str]) -> int:
         revision = resolve_revision(env, args.revision)
         jobs = jobs_for(cases, args.codes, {c["id"]: args.blocks for c in cases})
         if args.only_missing:
-            jobs = [j for j in jobs if not is_done(block_dir(env, revision, j[0]["id"], j[1], j[2]))]
+            jobs = [
+                j
+                for j in jobs
+                if not is_done(block_dir(env, revision, j[0]["id"], j[1], j[2]))
+            ]
         if not jobs:
             print("no jobs to submit")
             return 0
-        text = render_submit(jobs, env=env, revision=revision,
-                             template=env.repo / "containers" / "htcondor" / TEMPLATE)
+        text = render_submit(
+            jobs,
+            env=env,
+            revision=revision,
+            template=env.repo / "containers" / "htcondor" / TEMPLATE,
+        )
     except ConfigError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2

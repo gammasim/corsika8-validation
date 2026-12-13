@@ -11,15 +11,44 @@ from corsika8_validation.c7dump import (
     parse_c7_dump_text,
     pdg_from_mass_charge,
 )
-from corsika8_validation.segments import check_segments, read_emission_table, read_segment_table
+from corsika8_validation.segments import (
+    check_segments,
+    read_emission_table,
+    read_segment_table,
+)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "segments"
 DUMP = FIXTURES / "c7_handmade_dump.txt"
 
 
-def _t_line(id_=1, *, amass=0.000511, charge=-1.0, zbeg=300000.0, zend=299950.0, wmean=1.0):
-    vals = [50.0, 0.0, 0.0, wmean, 1.0, 1.0, 0.0, 0.0, zbeg, 0.0, 0.0, zend,
-            0.0, 1e-9, amass, charge, 1.0, 1.0003, 1.0003, 100.0, 1.0, 3.0, 1.0]
+def _t_line(
+    id_=1, *, amass=0.000511, charge=-1.0, zbeg=300000.0, zend=299950.0, wmean=1.0
+):
+    vals = [
+        50.0,
+        0.0,
+        0.0,
+        wmean,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        zbeg,
+        0.0,
+        0.0,
+        zend,
+        0.0,
+        1e-9,
+        amass,
+        charge,
+        1.0,
+        1.0003,
+        1.0003,
+        100.0,
+        1.0,
+        3.0,
+        1.0,
+    ]
     return "T " + f"{id_}" + "".join(f" {v:.15E}" for v in vals)
 
 
@@ -145,7 +174,10 @@ def test_cos_cone_equals_inverse_betan_and_is_azimuth_independent():
 def test_convert_records_c7_revision_and_hash(tmp_path):
     conv = convert_dump(parse_c7_dump(DUMP), c7_revision="911998f6")
     assert conv.segment_meta["source"]["code_revision"] == "911998f6"
-    assert conv.segment_meta["source"]["sha256"] == hashlib.sha256(DUMP.read_bytes()).hexdigest()
+    assert (
+        conv.segment_meta["source"]["sha256"]
+        == hashlib.sha256(DUMP.read_bytes()).hexdigest()
+    )
     assert conv.segment_meta["atmosphere"]["file"] is None
 
 

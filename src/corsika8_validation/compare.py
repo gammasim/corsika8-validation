@@ -27,6 +27,7 @@ files; a showers.parquet in the same directory supplies Xmax (NaN if absent).
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import warnings
@@ -90,8 +91,20 @@ def load_code(code: str, paths: Sequence[str | Path], case_id: str) -> CodeData:
     if not paths:
         raise ValueError(f"no {code} summary tables given")
     cols = [
-        "code", "case_id", "shower_id", "reuse_id", "tel_id", "tel_x_m", "tel_y_m", "tel_z_m",
-        "offset_x_m", "offset_y_m", "photons", "density_m2", "t_mean_ns", "t_rms_ns",
+        "code",
+        "case_id",
+        "shower_id",
+        "reuse_id",
+        "tel_id",
+        "tel_x_m",
+        "tel_y_m",
+        "tel_z_m",
+        "offset_x_m",
+        "offset_y_m",
+        "photons",
+        "density_m2",
+        "t_mean_ns",
+        "t_rms_ns",
     ]
     parts: list[dict[str, np.ndarray]] = []
     src_of_row: list[int] = []
@@ -109,7 +122,9 @@ def load_code(code: str, paths: Sequence[str | Path], case_id: str) -> CodeData:
         if np.any(d["case_id"] != case_id):
             raise ValueError(f"{p} has case_id other than {case_id}")
         # duplicate rows within one file: same (shower, reuse, telescope) twice
-        keys = set(zip(d["shower_id"].tolist(), d["reuse_id"].tolist(), d["tel_id"].tolist()))
+        keys = set(
+            zip(d["shower_id"].tolist(), d["reuse_id"].tolist(), d["tel_id"].tolist())
+        )
         if len(keys) != d["shower_id"].size:
             raise ValueError(f"duplicate (shower, reuse, telescope) rows in {p}")
         parts.append(d)
@@ -133,7 +148,8 @@ def load_code(code: str, paths: Sequence[str | Path], case_id: str) -> CodeData:
     n_reuse = np.zeros(n, dtype=np.int64)
     np.maximum.at(n_reuse, sidx, cat["reuse_id"].astype(np.int64) + 1)
     xmax = np.array(
-        [shower_xmax.get((code, int(s)), float("nan")) for s in shower_ids], dtype=np.float64
+        [shower_xmax.get((code, int(s)), float("nan")) for s in shower_ids],
+        dtype=np.float64,
     )
     return CodeData(
         code=code,
@@ -175,16 +191,16 @@ def row_geometry(d: CodeData, direction: np.ndarray) -> tuple[np.ndarray, np.nda
 
 def radial_bins(edges: Sequence[float]) -> list[tuple[float, float]]:
     e = [float(x) for x in edges]
-    if len(e) < 2 or any(b <= a for a, b in zip(e[:-1], e[1:])):
+    if len(e) < 2 or any(b <= a for a, b in itertools.pairwise(e)):
         raise ValueError(f"radial_edges_m must be increasing with >= 2 values: {edges}")
-    return list(zip(e[:-1], e[1:]))
+    return list(itertools.pairwise(e))
 
 
 def azimuth_bins(n: int) -> list[tuple[float, float]]:
     if n < 1:
         raise ValueError("azimuth_bins must be >= 1")
     e = np.linspace(0.0, 360.0, n + 1)
-    return [(float(a), float(b)) for a, b in zip(e[:-1], e[1:])]
+    return [(float(a), float(b)) for a, b in itertools.pairwise(e)]
 
 
 def _bin_dict(kind: str, lo: float, hi: float) -> dict[str, float | None]:
@@ -199,7 +215,9 @@ def _mask(kind: str, lo: float, hi: float, r: np.ndarray, az: np.ndarray) -> np.
     return (az >= lo) & (az < hi)
 
 
-def _sum_per_shower(sidx: np.ndarray, values: np.ndarray, mask: np.ndarray, n: int) -> np.ndarray:
+def _sum_per_shower(
+    sidx: np.ndarray, values: np.ndarray, mask: np.ndarray, n: int
+) -> np.ndarray:
     return np.bincount(sidx[mask], weights=values[mask], minlength=n).astype(np.float64)
 
 
@@ -243,7 +261,9 @@ def _metric_values(
     return value, lo, hi
 
 
-def _entry(metric: str, bin_: dict | None, value: float, lo: float, hi: float, n7: int, n8: int) -> dict:
+def _entry(
+    metric: str, bin_: dict | None, value: float, lo: float, hi: float, n7: int, n8: int
+) -> dict:
     return {
         "metric": metric,
         "bin": bin_,
@@ -260,7 +280,9 @@ def _finite(x: float) -> float | None:
     return x if math.isfinite(x) else None
 
 
-def _per_row_aggregates(d: CodeData, r: np.ndarray, az: np.ndarray, kind: str, bins) -> dict[str, np.ndarray]:
+def _per_row_aggregates(
+    d: CodeData, r: np.ndarray, az: np.ndarray, kind: str, bins
+) -> dict[str, np.ndarray]:
     n = d.n_showers
     dens_sum, dens_cnt, tw, ph, tr = [], [], [], [], []
     valid = (d.photons > 0) & np.isfinite(d.t_mean) & np.isfinite(d.t_rms)
@@ -306,30 +328,56 @@ def compute_metrics(
         return _ratio(_ratio(s8[0], s8[1]), _ratio(s7[0], s7[1]))
 
     v, lo, hi = _metric_values(
-        dens_ratio, [a8["dens_sum"], a8["dens_cnt"]], [a7["dens_sum"], a7["dens_cnt"]], idx8, idx7
+        dens_ratio,
+        [a8["dens_sum"], a8["dens_cnt"]],
+        [a7["dens_sum"], a7["dens_cnt"]],
+        idx8,
+        idx7,
     )
     for j, (blo, bhi) in enumerate(rbins):
-        entries.append(_entry("density_ratio", _bin_dict("r", blo, bhi), v[j], lo[j], hi[j], n7, n8))
+        entries.append(
+            _entry(
+                "density_ratio", _bin_dict("r", blo, bhi), v[j], lo[j], hi[j], n7, n8
+            )
+        )
 
     v, lo, hi = _metric_values(
-        dens_ratio, [aa8["dens_sum"], aa8["dens_cnt"]], [aa7["dens_sum"], aa7["dens_cnt"]], idx8, idx7
+        dens_ratio,
+        [aa8["dens_sum"], aa8["dens_cnt"]],
+        [aa7["dens_sum"], aa7["dens_cnt"]],
+        idx8,
+        idx7,
     )
     for j, (blo, bhi) in enumerate(abins):
-        entries.append(_entry("density_ratio", _bin_dict("a", blo, bhi), v[j], lo[j], hi[j], n7, n8))
+        entries.append(
+            _entry(
+                "density_ratio", _bin_dict("a", blo, bhi), v[j], lo[j], hi[j], n7, n8
+            )
+        )
 
     def tmean_diff(s8, s7):
         return _ratio(s8[0], s8[1]) - _ratio(s7[0], s7[1])
 
-    v, lo, hi = _metric_values(tmean_diff, [a8["tw"], a8["ph"]], [a7["tw"], a7["ph"]], idx8, idx7)
+    v, lo, hi = _metric_values(
+        tmean_diff, [a8["tw"], a8["ph"]], [a7["tw"], a7["ph"]], idx8, idx7
+    )
     for j, (blo, bhi) in enumerate(rbins):
-        entries.append(_entry("t_mean_diff_ns", _bin_dict("r", blo, bhi), v[j], lo[j], hi[j], n7, n8))
+        entries.append(
+            _entry(
+                "t_mean_diff_ns", _bin_dict("r", blo, bhi), v[j], lo[j], hi[j], n7, n8
+            )
+        )
 
     def trms_ratio(s8, s7):
         return _ratio(_ratio(s8[0], s8[1]), _ratio(s7[0], s7[1]))
 
-    v, lo, hi = _metric_values(trms_ratio, [a8["tr"], a8["ph"]], [a7["tr"], a7["ph"]], idx8, idx7)
+    v, lo, hi = _metric_values(
+        trms_ratio, [a8["tr"], a8["ph"]], [a7["tr"], a7["ph"]], idx8, idx7
+    )
     for j, (blo, bhi) in enumerate(rbins):
-        entries.append(_entry("t_rms_ratio", _bin_dict("r", blo, bhi), v[j], lo[j], hi[j], n7, n8))
+        entries.append(
+            _entry("t_rms_ratio", _bin_dict("r", blo, bhi), v[j], lo[j], hi[j], n7, n8)
+        )
 
     # whole-sample metrics: one "bin" (K = 1) with per-shower aggregates
     def xmax_arrays(d: CodeData):
@@ -356,13 +404,26 @@ def compute_metrics(
     ones7 = np.ones((n7, 1))
     ones8 = np.ones((n8, 1))
     v, lo, hi = _metric_values(
-        light_ratio, [tot_per_shower(c8), ones8], [tot_per_shower(c7), ones7], idx8, idx7
+        light_ratio,
+        [tot_per_shower(c8), ones8],
+        [tot_per_shower(c7), ones7],
+        idx8,
+        idx7,
     )
     entries.append(_entry("light_ratio", None, v[0], lo[0], hi[0], n7, n8))
     # shower counts (exact, for completeness gates)
     for name, n in (("showers_ref", n7), ("showers_test", n8)):
-        entries.append({"metric": name, "bin": {}, "value": float(n), "lo": float(n), "hi": float(n),
-                        "n_c7": n7, "n_c8": n8})
+        entries.append(
+            {
+                "metric": name,
+                "bin": {},
+                "value": float(n),
+                "lo": float(n),
+                "hi": float(n),
+                "n_c7": n7,
+                "n_c8": n8,
+            }
+        )
     return entries
 
 
@@ -371,8 +432,12 @@ def load_case(path: str | Path) -> dict[str, Any]:
 
 
 def run_compare(
-    case: dict[str, Any], c7_paths: Sequence[str | Path], c8_paths: Sequence[str | Path], out: str | Path,
-    ref_code: str = "c7", test_code: str = "c8",
+    case: dict[str, Any],
+    c7_paths: Sequence[str | Path],
+    c8_paths: Sequence[str | Path],
+    out: str | Path,
+    ref_code: str = "c7",
+    test_code: str = "c8",
 ) -> Path:
     """Metrics of ``test_code`` against ``ref_code`` (default C8 against C7; e.g. c7 against
     c7-generic for the build comparison). Ratios are test/ref, differences test - ref."""
@@ -381,7 +446,9 @@ def run_compare(
     entries = compute_metrics(c7, c8, case)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"case_id": case["id"], "metrics": entries}, indent=1) + "\n")
+    out.write_text(
+        json.dumps({"case_id": case["id"], "metrics": entries}, indent=1) + "\n"
+    )
     return out
 
 
@@ -392,10 +459,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--c7", required=True, nargs="+", type=Path)
     ap.add_argument("--c8", required=True, nargs="+", type=Path)
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--ref-code", default="c7", help="code of the --c7 tables (default c7)")
-    ap.add_argument("--test-code", default="c8", help="code of the --c8 tables (default c8)")
+    ap.add_argument(
+        "--ref-code", default="c7", help="code of the --c7 tables (default c7)"
+    )
+    ap.add_argument(
+        "--test-code", default="c8", help="code of the --c8 tables (default c8)"
+    )
     args = ap.parse_args(argv)
-    out = run_compare(load_case(args.case), args.c7, args.c8, args.out, args.ref_code, args.test_code)
+    out = run_compare(
+        load_case(args.case), args.c7, args.c8, args.out, args.ref_code, args.test_code
+    )
     print(f"wrote {out}")
     return 0
 

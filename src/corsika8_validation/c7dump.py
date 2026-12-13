@@ -31,7 +31,9 @@ CM_TO_M = 0.01
 S_TO_NS = 1e9
 POSITION_TOL_CM = 1e-4
 MAX_COS_CHECK = 1e-6
-TIME_ZERO_TEXT = "C7 step clock (TBEG, TEND as recorded, s to ns); FIXCHI shift not applied"
+TIME_ZERO_TEXT = (
+    "C7 step clock (TBEG, TEND as recorded, s to ns); FIXCHI shift not applied"
+)
 
 # (name, mass GeV, pdg for negative charge, pdg for positive charge)
 _PARTICLES = (
@@ -119,12 +121,19 @@ def pdg_from_mass_charge(mass_gev: float, charge: float) -> tuple[int, str | Non
         for _name, mass, pdg_neg, pdg_pos in _PARTICLES:
             if abs(mass_gev - mass) <= 1e-3 * mass:
                 return (pdg_neg if charge < 0 else pdg_pos), None
-    return 0, f"unknown particle (mass {mass_gev!r} GeV, charge {charge!r}): pdg set to 0"
+    return (
+        0,
+        f"unknown particle (mass {mass_gev!r} GeV, charge {charge!r}): pdg set to 0",
+    )
 
 
-def _numbers(parts: list[str], count: int, lineno: int, name: str, tag: str) -> list[float]:
+def _numbers(
+    parts: list[str], count: int, lineno: int, name: str, tag: str
+) -> list[float]:
     if len(parts) - 1 != count:
-        raise C7DumpError(f"{name}:{lineno}: {tag} line has {len(parts) - 1} fields, expected {count}")
+        raise C7DumpError(
+            f"{name}:{lineno}: {tag} line has {len(parts) - 1} fields, expected {count}"
+        )
     try:
         return [float(p) for p in parts[1:]]
     except ValueError as exc:
@@ -137,7 +146,9 @@ def _integer(value: float, name: str, lineno: int, label: str) -> int:
     return int(value)
 
 
-def parse_c7_dump_text(text: str, name: str = "<dump>", sha256: str | None = None) -> C7Dump:
+def parse_c7_dump_text(
+    text: str, name: str = "<dump>", sha256: str | None = None
+) -> C7Dump:
     """Parse T, B and C lines. B and C lines must follow the T line of the same id."""
     steps: list[C7Step] = []
     current: C7Step | None = None
@@ -151,13 +162,27 @@ def parse_c7_dump_text(text: str, name: str = "<dump>", sha256: str | None = Non
             v = _numbers(parts, _T_COUNT, lineno, name, "T")
             step = C7Step(
                 id=_integer(v[0], name, lineno, "T id"),
-                stepcr=v[1], umean=v[2], vmean=v[3], wmean=v[4],
-                ebeg=v[5], eend=v[6],
-                xbeg=v[7], ybeg=v[8], zbeg=v[9],
-                xend=v[10], yend=v[11], zend=v[12],
-                tbeg=v[13], tend=v[14],
-                amass=v[15], charge=v[16], wtthin=v[17],
-                eta1i=v[18], eta1e=v[19], cyield=v[20], cersiz=v[21],
+                stepcr=v[1],
+                umean=v[2],
+                vmean=v[3],
+                wmean=v[4],
+                ebeg=v[5],
+                eend=v[6],
+                xbeg=v[7],
+                ybeg=v[8],
+                zbeg=v[9],
+                xend=v[10],
+                yend=v[11],
+                zend=v[12],
+                tbeg=v[13],
+                tend=v[14],
+                amass=v[15],
+                charge=v[16],
+                wtthin=v[17],
+                eta1i=v[18],
+                eta1e=v[19],
+                cyield=v[20],
+                cersiz=v[21],
                 mstepc=_integer(v[22], name, lineno, "mstepc"),
                 loopfl=_integer(v[23], name, lineno, "loopfl"),
             )
@@ -169,19 +194,35 @@ def parse_c7_dump_text(text: str, name: str = "<dump>", sha256: str | None = Non
             v = _numbers(parts, _B_COUNT, lineno, name, "B")
             if current is None or _integer(v[0], name, lineno, "B id") != current.id:
                 raise C7DumpError(f"{name}:{lineno}: B line without matching T line")
-            current.bunches.append(C7Bunch(
-                istc=_integer(v[1], name, lineno, "istc"),
-                photcm=v[2], xemis=v[3], yemis=v[4], zemis=v[5], temis=v[6],
-                uemis2=v[7], vemis2=v[8], wemis=v[9], betan=v[10],
-            ))
+            current.bunches.append(
+                C7Bunch(
+                    istc=_integer(v[1], name, lineno, "istc"),
+                    photcm=v[2],
+                    xemis=v[3],
+                    yemis=v[4],
+                    zemis=v[5],
+                    temis=v[6],
+                    uemis2=v[7],
+                    vemis2=v[8],
+                    wemis=v[9],
+                    betan=v[10],
+                )
+            )
         elif tag == "C":
             v = _numbers(parts, _C_COUNT, lineno, name, "C")
             if current is None or _integer(v[0], name, lineno, "C id") != current.id:
                 raise C7DumpError(f"{name}:{lineno}: C line without matching T line")
-            current.arrivals.append(C7Arrival(
-                istc=_integer(v[1], name, lineno, "istc"),
-                cartim=v[2], xcer=v[3], ycer=v[4], uemis=v[5], vemis=v[6], wemis=v[7],
-            ))
+            current.arrivals.append(
+                C7Arrival(
+                    istc=_integer(v[1], name, lineno, "istc"),
+                    cartim=v[2],
+                    xcer=v[3],
+                    ycer=v[4],
+                    uemis=v[5],
+                    vemis=v[6],
+                    wemis=v[7],
+                )
+            )
         else:
             raise C7DumpError(f"{name}:{lineno}: unknown tag {tag!r}")
     digest = sha256 or hashlib.sha256(text.encode()).hexdigest()
@@ -258,73 +299,86 @@ def convert_dump(
         pdg, warn = pdg_from_mass_charge(step.amass, step.charge)
         if warn:
             warns.append(f"T id {step.id}: {warn}")
-        segments.append(Segment(
-            event_id=event_id,
-            track_id=track_id,
-            segment=seg_index,
-            pdg=pdg,
-            charge=int(round(step.charge)),
-            mass_gev=step.amass,
-            x0=step.xbeg * CM_TO_M,
-            y0=step.ybeg * CM_TO_M,
-            z0=step.zbeg * CM_TO_M,
-            x1=step.xend * CM_TO_M,
-            y1=step.yend * CM_TO_M,
-            z1=step.zend * CM_TO_M,
-            ux=step.umean,
-            uy=step.vmean,
-            uz=-step.wmean,
-            e0=step.ebeg,
-            e1=step.eend,
-            t0=step.tbeg * S_TO_NS,
-            t1=step.tend * S_TO_NS,
-            path_length=step.stepcr * CM_TO_M,
-            weight=step.wtthin,
-            n0=step.eta1i,
-            n1=step.eta1e,
-            flags=FLAG_END_DIRECTIONS_UNAVAILABLE,
-        ))
+        segments.append(
+            Segment(
+                event_id=event_id,
+                track_id=track_id,
+                segment=seg_index,
+                pdg=pdg,
+                charge=round(step.charge),
+                mass_gev=step.amass,
+                x0=step.xbeg * CM_TO_M,
+                y0=step.ybeg * CM_TO_M,
+                z0=step.zbeg * CM_TO_M,
+                x1=step.xend * CM_TO_M,
+                y1=step.yend * CM_TO_M,
+                z1=step.zend * CM_TO_M,
+                ux=step.umean,
+                uy=step.vmean,
+                uz=-step.wmean,
+                e0=step.ebeg,
+                e1=step.eend,
+                t0=step.tbeg * S_TO_NS,
+                t1=step.tend * S_TO_NS,
+                path_length=step.stepcr * CM_TO_M,
+                weight=step.wtthin,
+                n0=step.eta1i,
+                n1=step.eta1e,
+                flags=FLAG_END_DIRECTIONS_UNAVAILABLE,
+            )
+        )
         mean = _unit((step.umean, step.vmean, -step.wmean))
         seen: set[int] = set()
         for b in step.bunches:
             if not 1 <= b.istc <= step.mstepc or b.istc in seen:
-                raise C7DumpError(f"T id {step.id}: B istc {b.istc} outside 1..{step.mstepc} or repeated")
+                raise C7DumpError(
+                    f"T id {step.id}: B istc {b.istc} outside 1..{step.mstepc} or repeated"
+                )
             seen.add(b.istc)
             photon = (b.uemis2, b.vemis2, -b.wemis)
             pn = _unit(photon)
             cos_cone = pn[0] * mean[0] + pn[1] * mean[1] + pn[2] * mean[2]
             max_dev = max(max_dev, abs(cos_cone - 1.0 / b.betan))
-            bunches.append(Bunch(
-                event_id=event_id,
-                track_id=track_id,
-                segment=seg_index,
-                substep=b.istc,
-                photons=b.photcm,
-                x=b.xemis * CM_TO_M,
-                y=b.yemis * CM_TO_M,
-                z=b.zemis * CM_TO_M,
-                t=b.temis * S_TO_NS,
-                cx=photon[0],
-                cy=photon[1],
-                cz=photon[2],
-                cos_cone=cos_cone,
-            ))
-        info.append({
-            "event_id": event_id,
-            "track_id": track_id,
-            "segment": seg_index,
-            "substeps": step.mstepc,
-            "loopfl": step.loopfl,
-            "cyield_per_cm": step.cyield,
-            "cersiz": step.cersiz,
-        })
+            bunches.append(
+                Bunch(
+                    event_id=event_id,
+                    track_id=track_id,
+                    segment=seg_index,
+                    substep=b.istc,
+                    photons=b.photcm,
+                    x=b.xemis * CM_TO_M,
+                    y=b.yemis * CM_TO_M,
+                    z=b.zemis * CM_TO_M,
+                    t=b.temis * S_TO_NS,
+                    cx=photon[0],
+                    cy=photon[1],
+                    cz=photon[2],
+                    cos_cone=cos_cone,
+                )
+            )
+        info.append(
+            {
+                "event_id": event_id,
+                "track_id": track_id,
+                "segment": seg_index,
+                "substeps": step.mstepc,
+                "loopfl": step.loopfl,
+                "cyield_per_cm": step.cyield,
+                "cersiz": step.cersiz,
+            }
+        )
 
     if max_dev > MAX_COS_CHECK:
-        warns.append(f"max |cos_cone - 1/betan| = {max_dev:.3e} exceeds {MAX_COS_CHECK:.0e}")
+        warns.append(
+            f"max |cos_cone - 1/betan| = {max_dev:.3e} exceeds {MAX_COS_CHECK:.0e}"
+        )
 
     if atmosphere is None:
-        atm = {"file": None, "sha256": None,
-               "description": "not recorded; CTA cards use IACT ATMOFILE atmprof1.dat"}
+        atm = {
+            "file": None,
+            "sha256": None,
+            "description": "not recorded; CTA cards use IACT ATMOFILE atmprof1.dat",
+        }
     else:
         atm = dict(file_record(atmosphere))
         atm["description"] = "atmosphere file given to convert-c7"
@@ -366,5 +420,7 @@ def convert_dump_to_dir(
     seg_path = out / "segments.csv"
     em_path = out / "emission-c7.csv"
     write_segment_table(seg_path, conv.segments, conv.segment_meta)
-    write_emission_table(em_path, conv.bunches, conv.segment_info, extra_meta=conv.emission_extra)
+    write_emission_table(
+        em_path, conv.bunches, conv.segment_info, extra_meta=conv.emission_extra
+    )
     return [seg_path, em_path], conv.warnings

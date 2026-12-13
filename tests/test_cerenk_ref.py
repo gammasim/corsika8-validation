@@ -33,10 +33,30 @@ MUON_MASS = 0.105658
 
 def _seg(e0, e1, mass, charge, n0, n1, z0, z1, path, pdg=11, t1=1.0):
     return Segment(
-        event_id=1, track_id=1, segment=0, pdg=pdg, charge=charge, mass_gev=mass,
-        x0=0.0, y0=0.0, z0=z0, x1=0.0, y1=0.0, z1=z1,
-        ux=0.0, uy=0.0, uz=-1.0, e0=e0, e1=e1, t0=0.0, t1=t1,
-        path_length=path, weight=1.0, n0=n0, n1=n1, flags=4,
+        event_id=1,
+        track_id=1,
+        segment=0,
+        pdg=pdg,
+        charge=charge,
+        mass_gev=mass,
+        x0=0.0,
+        y0=0.0,
+        z0=z0,
+        x1=0.0,
+        y1=0.0,
+        z1=z1,
+        ux=0.0,
+        uy=0.0,
+        uz=-1.0,
+        e0=e0,
+        e1=e1,
+        t0=0.0,
+        t1=t1,
+        path_length=path,
+        weight=1.0,
+        n0=n0,
+        n1=n1,
+        flags=4,
     )
 
 
@@ -68,7 +88,9 @@ def test_hand_case_vertical_three_substeps_loopfl1():
         assert b.cos_cone == pytest.approx(cos, rel=1e-12)
         assert b.photons == pytest.approx(100.0 * (50.0 / 3.0) * sin2, rel=1e-12)
         assert b.z == pytest.approx(3000.0 - (k - 0.5) * 0.5 / 3.0, rel=1e-12)
-        assert b.t == pytest.approx((k - 0.5) / 3.0, rel=1e-12)  # ns, TBEG = 0, TEND = 1 ns
+        assert b.t == pytest.approx(
+            (k - 0.5) / 3.0, rel=1e-12
+        )  # ns, TBEG = 0, TEND = 1 ns
         assert b.x == pytest.approx(0.0) and b.y == pytest.approx(0.0)
     # numeric values for the record (formula above, double precision)
     assert res.bunches[0].cos_cone == pytest.approx(0.9997002204943775, rel=1e-12)
@@ -130,7 +152,7 @@ def test_direction_has_cone_angle_for_any_azimuth():
 
 def test_direction_has_cone_angle_for_general_tilt_and_azimuth():
     umean, vmean = 0.3, -0.4
-    wmean = math.sqrt(1 - umean ** 2 - vmean ** 2)
+    wmean = math.sqrt(1 - umean**2 - vmean**2)
     cos = 0.97
     for phi in (0.1, 1.9, 4.4):
         u, v, w = emission_direction(umean, vmean, wmean, cos, phi)
@@ -164,7 +186,9 @@ def test_synthetic_substeps_agree_with_exact_exponential_index():
     cfg = ReferenceConfig()
     for seg in segments[:6]:
         default = emit_segment(seg, cfg)
-        exact = emit_segment(seg, cfg, refractive_index=lambda z: index_of_refraction(z))
+        exact = emit_segment(
+            seg, cfg, refractive_index=lambda z: index_of_refraction(z)
+        )
         assert default.substeps == exact.substeps
         assert default.loopfl == exact.loopfl
         assert len(default.bunches) == len(exact.bunches)
@@ -174,7 +198,9 @@ def test_synthetic_substeps_agree_with_exact_exponential_index():
 
 def test_synthetic_threshold_crossing_emits_only_part_of_substeps():
     segments, _ = make_synthetic()
-    crossing = [s for s in segments if s.pdg == 2212 and s.track_id == 1 and s.segment == 1]
+    crossing = [
+        s for s in segments if s.pdg == 2212 and s.track_id == 1 and s.segment == 1
+    ]
     assert crossing, "synthetic proton crossing segment missing"
     seg = crossing[0]
     res = emit_segment(seg, ReferenceConfig())
@@ -192,7 +218,9 @@ def test_synthetic_below_threshold_track_is_empty():
 
 def test_bent_segment_path_exceeds_chord_and_still_emits():
     segments, _ = make_synthetic()
-    bent = [s for s in segments if s.event_id == 1 and s.track_id == 4 and s.segment == 0][0]
+    bent = next(
+        s for s in segments if s.event_id == 1 and s.track_id == 4 and s.segment == 0
+    )
     assert bent.path_length - bent.chord_length > 1e-3
     res = emit_segment(bent, ReferenceConfig())
     assert res.substeps > 1 and len(res.bunches) == res.substeps
@@ -200,7 +228,9 @@ def test_bent_segment_path_exceeds_chord_and_still_emits():
 
 def test_angle_cut_removes_bunches_and_counts_ambiguity():
     seg = _seg(1.0, 1.0, ELECTRON_MASS, -1, 1.0003, 1.0003, 3000.0, 2999.5, 0.5)
-    res = emit_segment(seg, ReferenceConfig(cersiz=1.0, cyield_per_cm=100.0, wemis_min=0.9999))
+    res = emit_segment(
+        seg, ReferenceConfig(cersiz=1.0, cyield_per_cm=100.0, wemis_min=0.9999)
+    )
     assert res.bunches == []
     assert res.cut_ambiguous == 0
 

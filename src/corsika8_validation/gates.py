@@ -145,7 +145,9 @@ def _finite_or_none(value: Any) -> bool:
     return value is not None and math.isfinite(value)
 
 
-def evaluate(gates: Sequence[dict[str, Any]], metrics: Sequence[dict[str, Any]]) -> dict[str, Any]:
+def evaluate(
+    gates: Sequence[dict[str, Any]], metrics: Sequence[dict[str, Any]]
+) -> dict[str, Any]:
     """Evaluate gates against metric rows ``{"metric", "bin", "value", "lo", "hi"}``.
 
     ``lo``/``hi`` default to ``value`` (deterministic check). A gate that matches no

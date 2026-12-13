@@ -33,7 +33,11 @@ def test_block_seed_rejects_bad_input():
 
 def test_c7_seed_lines():
     assert c7_seed_lines(12345) == [
-        "SEED 1 12346 0", "SEED 2 12347 0", "SEED 3 12348 0", "SEED 4 12349 0"]
+        "SEED 1 12346 0",
+        "SEED 2 12347 0",
+        "SEED 3 12348 0",
+        "SEED 4 12349 0",
+    ]
 
 
 def test_c7_seed_limit():

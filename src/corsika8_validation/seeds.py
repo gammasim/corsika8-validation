@@ -41,5 +41,7 @@ def shower_ids(block: int, block_size: int) -> range:
 def n_blocks(showers: int, block_size: int) -> int:
     """Number of blocks; the total must be a whole number of blocks."""
     if block_size <= 0 or showers % block_size:
-        raise ValueError(f"showers ({showers}) must be a multiple of block_size ({block_size})")
+        raise ValueError(
+            f"showers ({showers}) must be a multiple of block_size ({block_size})"
+        )
     return showers // block_size

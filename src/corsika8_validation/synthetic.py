@@ -12,8 +12,8 @@ given in the synthetic table).
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from .segments import (
     FLAG_SYNTHETIC,
@@ -45,7 +45,9 @@ def beta(energy_gev: float, mass_gev: float) -> float:
     return math.sqrt(1.0 - (mass_gev / energy_gev) ** 2)
 
 
-def crossing_altitude(energy_gev: float, mass_gev: float, lo_m: float = 1000.0, hi_m: float = 20000.0) -> float:
+def crossing_altitude(
+    energy_gev: float, mass_gev: float, lo_m: float = 1000.0, hi_m: float = 20000.0
+) -> float:
     """Altitude where beta * n = 1 at fixed energy (bisection; beta*n decreases with z)."""
     b = beta(energy_gev, mass_gev)
 
@@ -63,7 +65,9 @@ def crossing_altitude(energy_gev: float, mass_gev: float, lo_m: float = 1000.0, 
     return 0.5 * (lo_m + hi_m)
 
 
-def _rotate_z(d: tuple[float, float, float], angle: float) -> tuple[float, float, float]:
+def _rotate_z(
+    d: tuple[float, float, float], angle: float
+) -> tuple[float, float, float]:
     c, s = math.cos(angle), math.sin(angle)
     return (d[0] * c - d[1] * s, d[0] * s + d[1] * c, d[2])
 
@@ -103,24 +107,34 @@ def build_track(
         b_mid = beta(0.5 * (e + e1), mass)
         t1 = t + path / (b_mid * C_M_PER_NS)
         flags = FLAG_SYNTHETIC | (FLAG_END_DIRECTIONS_UNAVAILABLE if bend != 0.0 else 0)
-        out.append(Segment(
-            event_id=event_id,
-            track_id=track_id,
-            segment=index,
-            pdg=pdg,
-            charge=charge,
-            mass_gev=mass,
-            x0=x, y0=y, z0=z,
-            x1=x1, y1=y1, z1=z1,
-            ux=mean[0], uy=mean[1], uz=mean[2],
-            e0=e, e1=e1,
-            t0=t, t1=t1,
-            path_length=path,
-            weight=1.0,
-            n0=index_of_refraction(z),
-            n1=index_of_refraction(z1),
-            flags=flags,
-        ))
+        out.append(
+            Segment(
+                event_id=event_id,
+                track_id=track_id,
+                segment=index,
+                pdg=pdg,
+                charge=charge,
+                mass_gev=mass,
+                x0=x,
+                y0=y,
+                z0=z,
+                x1=x1,
+                y1=y1,
+                z1=z1,
+                ux=mean[0],
+                uy=mean[1],
+                uz=mean[2],
+                e0=e,
+                e1=e1,
+                t0=t,
+                t1=t1,
+                path_length=path,
+                weight=1.0,
+                n0=index_of_refraction(z),
+                n1=index_of_refraction(z1),
+                flags=flags,
+            )
+        )
         x, y, z, e, t = x1, y1, z1, e1, t1
         d_start = d_end
     return out
@@ -130,37 +144,59 @@ def make_synthetic() -> tuple[list[Segment], dict]:
     """The synthetic set: e+-, mu+-, protons, threshold crossings, bent steps, below threshold."""
     segments: list[Segment] = []
     # electron, vertical (uses the U = V = 0 branch), above threshold everywhere
-    segments += build_track(1, 1, "e-", 1.0, (0.0, 0.0, 2300.0), 0.0, 0.0,
-                            [(100.0, 0.0, 0.02)] * 6)
+    segments += build_track(
+        1, 1, "e-", 1.0, (0.0, 0.0, 2300.0), 0.0, 0.0, [(100.0, 0.0, 0.02)] * 6
+    )
     # positron, slanted
-    segments += build_track(1, 2, "e+", 0.5, (300.0, -200.0, 2000.0), 25.0, 40.0,
-                            [(150.0, 0.0, 0.005)] * 6)
+    segments += build_track(
+        1, 2, "e+", 0.5, (300.0, -200.0, 2000.0), 25.0, 40.0, [(150.0, 0.0, 0.005)] * 6
+    )
     # mu-, slanted, straight steps
-    segments += build_track(1, 3, "mu-", 12.0, (0.0, 0.0, 6000.0), 35.0, 120.0,
-                            [(500.0, 0.0, 0.05)] * 4)
+    segments += build_track(
+        1, 3, "mu-", 12.0, (0.0, 0.0, 6000.0), 35.0, 120.0, [(500.0, 0.0, 0.05)] * 4
+    )
     # mu+, bent steps of 2 km (10 mrad and 5 mrad) and one straight step
-    segments += build_track(1, 4, "mu+", 20.0, (0.0, 0.0, 9000.0), 30.0, 75.0,
-                            [(2000.0, 0.010, 0.2), (2000.0, 0.005, 0.2), (2000.0, 0.0, 0.2)])
+    segments += build_track(
+        1,
+        4,
+        "mu+",
+        20.0,
+        (0.0, 0.0, 9000.0),
+        30.0,
+        75.0,
+        [(2000.0, 0.010, 0.2), (2000.0, 0.005, 0.2), (2000.0, 0.0, 0.2)],
+    )
     # mu-, below threshold at all altitudes (EXIT1 for every segment)
-    segments += build_track(1, 5, "mu-", 1.0, (500.0, 500.0, 3000.0), 0.0, 0.0,
-                            [(200.0, 0.0, 0.01)] * 2)
+    segments += build_track(
+        1, 5, "mu-", 1.0, (500.0, 500.0, 3000.0), 0.0, 0.0, [(200.0, 0.0, 0.01)] * 2
+    )
     # proton across the threshold altitude at 60 GeV (beta n = 1 inside step 2)
     zc = crossing_altitude(60.0, PARTICLES["p"][2])
-    segments += build_track(2, 1, "p", 60.0, (0.0, 0.0, zc + 300.0), 0.0, 0.0,
-                            [(200.0, 0.0, 0.001)] * 3)
+    segments += build_track(
+        2, 1, "p", 60.0, (0.0, 0.0, zc + 300.0), 0.0, 0.0, [(200.0, 0.0, 0.001)] * 3
+    )
     # electron, slanted at 60 degrees, short steps
-    segments += build_track(2, 2, "e-", 5.0, (-400.0, 100.0, 2600.0), 60.0, 200.0,
-                            [(80.0, 0.0, 0.01)] * 4)
+    segments += build_track(
+        2, 2, "e-", 5.0, (-400.0, 100.0, 2600.0), 60.0, 200.0, [(80.0, 0.0, 0.01)] * 4
+    )
     # mu-, threshold crossing at 8 GeV, steps of 1 km
     zm = crossing_altitude(8.0, PARTICLES["mu-"][2])
-    segments += build_track(2, 3, "mu-", 8.0, (0.0, 0.0, zm + 500.0), 45.0, 10.0,
-                            [(1000.0, 0.0, 0.01)] * 2)
+    segments += build_track(
+        2, 3, "mu-", 8.0, (0.0, 0.0, zm + 500.0), 45.0, 10.0, [(1000.0, 0.0, 0.01)] * 2
+    )
     meta = make_meta(
         generator=GENERATOR,
-        source={"file": None, "sha256": None, "code_revision": None,
-                "description": "synthetic (c8val segments synth)"},
-        atmosphere={"file": None, "sha256": None,
-                    "description": "n-1 = 2.9e-4 exp(-z/8.4 km), z in m a.s.l."},
+        source={
+            "file": None,
+            "sha256": None,
+            "code_revision": None,
+            "description": "synthetic (c8val segments synth)",
+        },
+        atmosphere={
+            "file": None,
+            "sha256": None,
+            "description": "n-1 = 2.9e-4 exp(-z/8.4 km), z in m a.s.l.",
+        },
         time_zero="synthetic clock, t = 0 at the first segment of each track",
     )
     return segments, meta

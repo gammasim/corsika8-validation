@@ -41,8 +41,17 @@ C7_TIME_REFERENCE_ALTITUDE_M = 120_000.0
 #: Speed of light [m/ns].
 C_M_PER_NS = 0.299792458
 #: Item keys that match/override; order is the order of the match output.
-SITE_ITEMS = ("magnet", "arrang", "obslev", "atmosphere", "telescopes", "ecuts", "cwavlg",
-              "cersiz", "max_bunches")
+SITE_ITEMS = (
+    "magnet",
+    "arrang",
+    "obslev",
+    "atmosphere",
+    "telescopes",
+    "ecuts",
+    "cwavlg",
+    "cersiz",
+    "max_bunches",
+)
 RUN_ITEMS = ("erange", "viewcone", "cscat", "hadronic", "phip")
 ITEM_KEYS = SITE_ITEMS + RUN_ITEMS
 #: C8 hadronic models accepted by this resolver (``-M`` in c8_air_shower.cpp).
@@ -64,12 +73,27 @@ class SiteInputError(ValueError):
 #: 5-layer atmosphere fit of CORSIKA7 for atmprof1 (gen_atmprof_fit5.py, FITTED ATMOSPHERIC
 #: PARAMETERS of the log of ATMOSPHERE 99 Y, atmprof1). Heights in cm, thickness in g/cm2.
 _FIT5_HLAY_CM = (0.0, 1.0e6, 1.9e6, 4.25e6, 10.5e6)
-_FIT5_AATM = (-135.70362649423487, -21.475758511741901, 0.58739186336366345,
-              -5.7716958726095058e-04, 9.5744001493598934e-04)
-_FIT5_BATM = (1174.0036264942348, 1265.4464073466547, 1350.3280564946865, 560.65071282400993,
-              1.0)
-_FIT5_CATM = (994186.38, 719349.44109273027, 636143.04000000004, 772170.16000000003,
-              12533422264.372639)
+_FIT5_AATM = (
+    -135.70362649423487,
+    -21.475758511741901,
+    0.58739186336366345,
+    -5.7716958726095058e-04,
+    9.5744001493598934e-04,
+)
+_FIT5_BATM = (
+    1174.0036264942348,
+    1265.4464073466547,
+    1350.3280564946865,
+    560.65071282400993,
+    1.0,
+)
+_FIT5_CATM = (
+    994186.38,
+    719349.44109273027,
+    636143.04000000004,
+    772170.16000000003,
+    12533422264.372639,
+)
 _FIT5_TOP_M = 120_000.0
 
 
@@ -89,7 +113,9 @@ def fit5_thickness_gcm2(height_m):
     h_cm = float(height_m) * 100.0
     layer = max(i for i in range(5) if h_cm >= _FIT5_HLAY_CM[i])
     if layer < 4:
-        return _FIT5_AATM[layer] + _FIT5_BATM[layer] * math.exp(-h_cm / _FIT5_CATM[layer])
+        return _FIT5_AATM[layer] + _FIT5_BATM[layer] * math.exp(
+            -h_cm / _FIT5_CATM[layer]
+        )
     return max(_FIT5_AATM[4] - _FIT5_BATM[4] * h_cm / _FIT5_CATM[4], 0.0)
 
 
@@ -115,7 +141,9 @@ def fit5_height_m(depth_gcm2, tolerance_m=1e-4):
     """
     top = fit5_thickness_gcm2(0.0)
     if not 0.0 < depth_gcm2 < top:
-        raise SiteInputError(f"depth {depth_gcm2} g/cm2 outside the 5-layer fit range (0, {top})")
+        raise SiteInputError(
+            f"depth {depth_gcm2} g/cm2 outside the 5-layer fit range (0, {top})"
+        )
     lo, hi = 0.0, _FIT5_TOP_M
     while hi - lo > tolerance_m:
         mid = 0.5 * (lo + hi)
@@ -293,7 +321,9 @@ def read_atmosphere_table(path):
 
 def default_models_dir():
     """Model checkout: ``$C8VAL_WORKSPACE/simulation-models`` (the repository parent by default)."""
-    workspace = Path(os.environ.get("C8VAL_WORKSPACE", Path(__file__).resolve().parents[3]))
+    workspace = Path(
+        os.environ.get("C8VAL_WORKSPACE", Path(__file__).resolve().parents[3])
+    )
     return workspace / "simulation-models"
 
 
@@ -301,7 +331,9 @@ def _model_root(models_dir):
     """Directory holding ``model_parameters/`` and ``productions/``."""
     base = Path(models_dir).expanduser()
     for candidate in (base, base / "simulation-models"):
-        if (candidate / "model_parameters").is_dir() and (candidate / "productions").is_dir():
+        if (candidate / "model_parameters").is_dir() and (
+            candidate / "productions"
+        ).is_dir():
             return candidate.resolve()
     raise SiteInputError(f"no model_parameters/ and productions/ under {base}")
 
@@ -342,15 +374,30 @@ def _git_commit(root):
     try:
         commit = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "HEAD"],
-            check=True, capture_output=True, text=True,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
-        dirty = subprocess.run(
-            ["git", "-C", str(root), "status", "--porcelain", "--", "model_parameters",
-             "productions"],
-            check=True, capture_output=True, text=True,
-        ).stdout.strip() != ""
+        dirty = (
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(root),
+                    "status",
+                    "--porcelain",
+                    "--",
+                    "model_parameters",
+                    "productions",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            != ""
+        )
         return commit, dirty
-    except (OSError, subprocess.CalledProcessError):
+    except OSError, subprocess.CalledProcessError:
         return _head_commit_from_files(root) or "unknown", None
 
 
@@ -370,11 +417,19 @@ class _Models:
         self.model_version = str(model_version)
 
     def production(self, table):
-        return _load_json(self.root / "productions" / self.model_version / f"{table}.json")
+        return _load_json(
+            self.root / "productions" / self.model_version / f"{table}.json"
+        )
 
     def parameter(self, instrument, name, version):
         """Return (JSON document, path relative to the model root)."""
-        path = self.root / "model_parameters" / instrument / name / f"{name}-{version}.json"
+        path = (
+            self.root
+            / "model_parameters"
+            / instrument
+            / name
+            / f"{name}-{version}.json"
+        )
         return _load_json(path), path.relative_to(self.root).as_posix()
 
     def value(self, instrument, name, version):
@@ -445,12 +500,18 @@ def resolve(site, model_version, models_dir, layout=None):
 
     obs_level_m = site_par("corsika_observation_level")
     atmosphere_name = site_par("atmospheric_profile")
-    profile_source = root / "model_parameters" / obs / "atmospheric_profile" / atmosphere_name[
-        "value"
-    ]
+    profile_source = (
+        root
+        / "model_parameters"
+        / obs
+        / "atmospheric_profile"
+        / atmosphere_name["value"]
+    )
     if not str(atmosphere_name["value"]).lower().endswith(".ecsv"):
         raise SiteInputError("only ECSV atmospheric profiles are supported")
-    telescopes = [_resolve_telescope(models, element) for element in layouts[layout_name]]
+    telescopes = [
+        _resolve_telescope(models, element) for element in layouts[layout_name]
+    ]
 
     commit, dirty = _git_commit(root)
     return {
@@ -469,12 +530,19 @@ def resolve(site, model_version, models_dir, layout=None):
                 "bx_north_ut: horizontal, along C7 x (magnetic north). bz_down_ut: vertical, "
                 "positive downwards (CORSIKA7 MAGNET BZ). bz_up_ut = -bz_down_ut (z up)."
             ),
-            "bx_north_ut": _entry(site_par("geomag_horizontal")["value"], "uT",
-                                  site_par("geomag_horizontal")["source"]),
-            "bz_down_ut": _entry(site_par("geomag_vertical")["value"], "uT",
-                                 site_par("geomag_vertical")["source"]),
+            "bx_north_ut": _entry(
+                site_par("geomag_horizontal")["value"],
+                "uT",
+                site_par("geomag_horizontal")["source"],
+            ),
+            "bz_down_ut": _entry(
+                site_par("geomag_vertical")["value"],
+                "uT",
+                site_par("geomag_vertical")["source"],
+            ),
             "bz_up_ut": _entry(
-                c8_bz_up_ut(site_par("geomag_vertical")["value"]), "uT",
+                c8_bz_up_ut(site_par("geomag_vertical")["value"]),
+                "uT",
                 "derived: -bz_down_ut",
             ),
         },
@@ -485,8 +553,12 @@ def resolve(site, model_version, models_dir, layout=None):
             "sha256": _sha256(profile_source),
             "format": "ECSV (altitude km, density, thickness g/cm2, refractive_index, ...)",
         },
-        "layout": {"name": layout_name, "default": layout is None,
-                   "elements": layouts[layout_name], "source": layouts_entry["source"]},
+        "layout": {
+            "name": layout_name,
+            "default": layout is None,
+            "elements": layouts[layout_name],
+            "source": layouts_entry["source"],
+        },
         "telescopes": telescopes,
         "ecuts_gev": global_par("corsika_particle_kinetic_energy_cutoff"),
         "cwavlg_nm": global_par("corsika_cherenkov_photon_wavelength_range"),
@@ -495,7 +567,9 @@ def resolve(site, model_version, models_dir, layout=None):
         "starting_grammage_gcm2": global_par("corsika_starting_grammage"),
         "longi_step_gcm2": global_par("corsika_longitudinal_shower_development"),
         "energy_limits_gev": _entry(
-            None, "GeV", "not a model parameter: set per case (C7 ERANGE, C8 --energy_range)"
+            None,
+            "GeV",
+            "not a model parameter: set per case (C7 ERANGE, C8 --energy_range)",
         ),
     }
 
@@ -515,7 +589,9 @@ def _resolve_telescope(models, element):
         design, "telescope_sphere_radius", design_versions["telescope_sphere_radius"]
     )
     if position_unit != "m" or radius_unit != "m":
-        raise SiteInputError(f"unexpected units for {element}: {position_unit}, {radius_unit}")
+        raise SiteInputError(
+            f"unexpected units for {element}: {position_unit}, {radius_unit}"
+        )
     return {
         "element": element,
         "design_model": design,
@@ -580,7 +656,7 @@ def _site_items(resolved):
     )
     atm = resolved["atmosphere"]
     items["atmosphere"] = _item(
-        [f"ATMOSPHERE 99 Y", f"IACT ATMOFILE {atm['c7_file']}"],
+        ["ATMOSPHERE 99 Y", f"IACT ATMOFILE {atm['c7_file']}"],
         ["--atmosphere", atm["c7_file"]],
         STATUS_MATCHED,
         source=[atm["source"]],
@@ -622,9 +698,16 @@ def _site_items(resolved):
         mb_c8, mb_status = None, STATUS_UNMATCHED
         mb_reason = "C8 does not support --cher-max-bunches 1 (use 0 or at least 2)"
     else:
-        mb_c8, mb_status, mb_reason = ["--cher-max-bunches", str(max_bunches)], STATUS_MATCHED, None
+        mb_c8, mb_status, mb_reason = (
+            ["--cher-max-bunches", str(max_bunches)],
+            STATUS_MATCHED,
+            None,
+        )
     items["max_bunches"] = _item(
-        f"MAX_BUNCHES {max_bunches}", mb_c8, mb_status, mb_reason,
+        f"MAX_BUNCHES {max_bunches}",
+        mb_c8,
+        mb_status,
+        mb_reason,
         [resolved["max_bunches"]["source"]],
     )
     return items
@@ -641,18 +724,31 @@ def _telescope_item(telescopes):
     sources = sorted({s for t in telescopes for s in t["source"].values()})
     bad = sphere_height_violations(telescopes)
     if bad:
-        return _item(lines, None, STATUS_UNMATCHED,
-                     f"sphere centre below its radius (z < r, C7 requires z >= r): {bad}",
-                     sources)
+        return _item(
+            lines,
+            None,
+            STATUS_UNMATCHED,
+            f"sphere centre below its radius (z < r, C7 requires z >= r): {bad}",
+            sources,
+        )
     c8 = [
-        "--cher-obs-x", *[_num(t["x_m"]) for t in telescopes],
-        "--cher-obs-y", *[_num(t["y_m"]) for t in telescopes],
-        "--cher-obs-z", *[_num(t["z_m"]) for t in telescopes],
-        "--cher-obs-radius", *[_num(t["sphere_radius_m"]) for t in telescopes],
+        "--cher-obs-x",
+        *[_num(t["x_m"]) for t in telescopes],
+        "--cher-obs-y",
+        *[_num(t["y_m"]) for t in telescopes],
+        "--cher-obs-z",
+        *[_num(t["z_m"]) for t in telescopes],
+        "--cher-obs-radius",
+        *[_num(t["sphere_radius_m"]) for t in telescopes],
     ]
-    return _item(lines, c8, STATUS_MATCHED,
-                 "C8 observer frame assumed identical to the C7 frame (x north, y west, z up "
-                 "above the observation level); to be confirmed", sources)
+    return _item(
+        lines,
+        c8,
+        STATUS_MATCHED,
+        "C8 observer frame assumed identical to the C7 frame (x north, y west, z up "
+        "above the observation level); to be confirmed",
+        sources,
+    )
 
 
 def _run_items(run):
@@ -660,23 +756,39 @@ def _run_items(run):
     items = {}
     if "energy_range_gev" in run:
         lo, hi = run["energy_range_gev"]
-        items["erange"] = _item(f"ERANGE {_num(lo)} {_num(hi)}",
-                                ["--energy_range", _num(lo), _num(hi)], STATUS_MATCHED)
+        items["erange"] = _item(
+            f"ERANGE {_num(lo)} {_num(hi)}",
+            ["--energy_range", _num(lo), _num(hi)],
+            STATUS_MATCHED,
+        )
     if "viewcone_deg" in run:
         inner, outer = run["viewcone_deg"]
         if inner == 0 and outer == 0:
-            items["viewcone"] = _item(f"VIEWCONE {_num(inner)} {_num(outer)}", [],
-                                      STATUS_MATCHED, "no view cone: fixed direction")
+            items["viewcone"] = _item(
+                f"VIEWCONE {_num(inner)} {_num(outer)}",
+                [],
+                STATUS_MATCHED,
+                "no view cone: fixed direction",
+            )
         else:
             items["viewcone"] = _item(
-                f"VIEWCONE {_num(inner)} {_num(outer)}", None, STATUS_UNMATCHED,
-                "C8 has no view cone option (diffuse samples need VIEWCONE support)")
+                f"VIEWCONE {_num(inner)} {_num(outer)}",
+                None,
+                STATUS_UNMATCHED,
+                "C8 has no view cone option (diffuse samples need VIEWCONE support)",
+            )
     if "core_scatter" in run:
         n, radius_m = run["core_scatter"]
         items["cscat"] = _item(
             f"CSCAT {_num(n)} {_num(radius_m * 100.0)} 0.0",
-            ["--cher-scatter-n", _num(n), "--cher-scatter-x", _num(radius_m),
-             "--cher-scatter-y", "0"],
+            [
+                "--cher-scatter-n",
+                _num(n),
+                "--cher-scatter-x",
+                _num(radius_m),
+                "--cher-scatter-y",
+                "0",
+            ],
             STATUS_MATCHED,
             "disk of radius (C8 --cher-scatter-x with y = 0); C8 plane 'shower'",
         )
@@ -685,10 +797,16 @@ def _run_items(run):
         transition = run.get("transition_gev")
         c7 = [f"HILOW {_num(transition)}"] if transition is not None else []
         if model in C8_HADRONIC_MODELS and transition is not None:
-            items["hadronic"] = _item(c7, ["-M", model, "-T", _num(transition)], STATUS_MATCHED)
+            items["hadronic"] = _item(
+                c7, ["-M", model, "-T", _num(transition)], STATUS_MATCHED
+            )
         else:
-            items["hadronic"] = _item(c7, None, STATUS_UNMATCHED,
-                                      f"hadronic model {model!r} or transition not in the C8 set")
+            items["hadronic"] = _item(
+                c7,
+                None,
+                STATUS_UNMATCHED,
+                f"hadronic model {model!r} or transition not in the C8 set",
+            )
     return items
 
 
@@ -697,9 +815,13 @@ def _phip_item(resolved, azimuth_deg):
     rot = resolved["arrang_deg"]["value"]
     phi = c7_phi_deg(azimuth_deg, rot)
     if rot == 0:
-        return _item([f"PHIP {_num(phi)} {_num(phi)}"], ["--azimuth", _num(phi)], STATUS_MATCHED)
+        return _item(
+            [f"PHIP {_num(phi)} {_num(phi)}"], ["--azimuth", _num(phi)], STATUS_MATCHED
+        )
     return _item(
-        [f"PHIP {_num(phi)} {_num(phi)}"], None, STATUS_UNMATCHED,
+        [f"PHIP {_num(phi)} {_num(phi)}"],
+        None,
+        STATUS_UNMATCHED,
         "C8 has no geomagnetic alignment correction of the azimuth (field fixed along +x)",
     )
 
@@ -751,8 +873,11 @@ def match(resolved, overrides=None, run=None):
 
     ordered = {key: items[key] for key in ITEM_KEYS if key in items}
     unused = sorted((set(c7_over) | set(c8_over)) - set(ITEM_KEYS))
-    return {"items": ordered, "overrides": {"c7": c7_over, "c8": c8_over},
-            "overrides_unused": unused}
+    return {
+        "items": ordered,
+        "overrides": {"c7": c7_over, "c8": c8_over},
+        "overrides_unused": unused,
+    }
 
 
 def blocked_reasons(matched):
@@ -794,15 +919,20 @@ def _check(path, models_dir_override=None):
         raise SiteInputError(f"{path} is not a {SCHEMA} v{SCHEMA_VERSION} file")
     layout = stored["layout"]["name"] if not stored["layout"]["default"] else None
     fresh = resolve(
-        stored["site"], stored["model_version"],
-        models_dir_override or stored["models_dir"], layout,
+        stored["site"],
+        stored["model_version"],
+        models_dir_override or stored["models_dir"],
+        layout,
     )
     differing = sorted(
-        key for key in set(stored) | set(fresh)
+        key
+        for key in set(stored) | set(fresh)
         if key not in _STRIP_FOR_CHECK and stored.get(key) != fresh.get(key)
     )
     if differing:
-        print(f"{path}: differs from the model checkout in {differing}", file=sys.stderr)
+        print(
+            f"{path}: differs from the model checkout in {differing}", file=sys.stderr
+        )
         return EXIT_ERROR
     matched = match(stored)
     reasons = blocked_reasons(matched)

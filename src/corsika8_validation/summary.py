@@ -65,7 +65,15 @@ SUMMARY_COLUMNS = [
     "emission_alt_m",
     "area_weight",
 ]
-SHOWER_COLUMNS = ["code", "case_id", "block", "shower_id", "xmax_gcm2", "nmax", "photons_total"]
+SHOWER_COLUMNS = [
+    "code",
+    "case_id",
+    "block",
+    "shower_id",
+    "xmax_gcm2",
+    "nmax",
+    "photons_total",
+]
 
 # altitude of the top of the atmosphere in the C7 FIXCHI time shift (design.md)
 TOP_OF_ATMOSPHERE_M = 120_000.0
@@ -76,15 +84,23 @@ def c7_time_shift_ns(h_start_m: float, zenith_deg: float) -> float:
 
     For h_start = 15001.15 m at 20 deg this is 372715.99 ns (level2-results.md).
     """
-    return (TOP_OF_ATMOSPHERE_M - h_start_m) / math.cos(math.radians(zenith_deg)) / C_LIGHT_M_PER_NS
+    return (
+        (TOP_OF_ATMOSPHERE_M - h_start_m)
+        / math.cos(math.radians(zenith_deg))
+        / C_LIGHT_M_PER_NS
+    )
 
 
-def plane_delay_ns(x_m: np.ndarray, y_m: np.ndarray, z_m: float, a: np.ndarray) -> np.ndarray:
+def plane_delay_ns(
+    x_m: np.ndarray, y_m: np.ndarray, z_m: float, a: np.ndarray
+) -> np.ndarray:
     """(p - core) . a / c [ns] for positions p = (x, y, z) with the core at the origin."""
     return (x_m * a[0] + y_m * a[1] + z_m * a[2]) / C_LIGHT_M_PER_NS
 
 
-def bunch_times_rel_ns(b: Bunches, direction: np.ndarray, time_shift_ns: float) -> np.ndarray:
+def bunch_times_rel_ns(
+    b: Bunches, direction: np.ndarray, time_shift_ns: float
+) -> np.ndarray:
     """Arrival times relative to the plane front through the core (design time convention)."""
     return b.t_ns + time_shift_ns - plane_delay_ns(b.x_m, b.y_m, b.plane_z_m, direction)
 
@@ -189,7 +205,9 @@ def write_tables(
     return summary_path, showers_path
 
 
-def _case_telescopes(case: Mapping[str, Any]) -> tuple[list[float], list[float], list[float], float]:
+def _case_telescopes(
+    case: Mapping[str, Any],
+) -> tuple[list[float], list[float], list[float], float]:
     t = case["telescopes"]
     xs = [float(v) for v in t["x_m"]]
     ys = [float(v) for v in t.get("y_m", [0.0] * len(xs))]
@@ -258,7 +276,9 @@ def _summarize(
 def _single(paths: list[Path], pattern: str) -> Path:
     found = sorted(paths)
     if len(found) != 1:
-        raise FileNotFoundError(f"expected one file matching {pattern}, found {len(found)}")
+        raise FileNotFoundError(
+            f"expected one file matching {pattern}, found {len(found)}"
+        )
     return found[0]
 
 
@@ -293,7 +313,9 @@ def summarize_c7(
     inj_m: float | None = None
     if mode == "fixed_depth":
         if h_start_m is None:
-            raise ValueError("fixed_depth start needs h_start_m (resolved injection height)")
+            raise ValueError(
+                "fixed_depth start needs h_start_m (resolved injection height)"
+            )
         shift = c7_time_shift_ns(float(h_start_m), zenith)
         inj_m = float(h_start_m)
     elif mode == "fixed_height":
@@ -349,7 +371,7 @@ def summarize_c8(
             break
     if cher is None:
         raise FileNotFoundError(f"no light.parquet under {run_dir}")
-    xs, ys, zs, radius = _case_telescopes(case)
+    _xs, _ys, zs, _radius = _case_telescopes(case)
     run = C8Run(cher, zs)
     telescopes = run.telescopes
     direction = shower_direction(float(case["zenith_deg"]), float(case["azimuth_deg"]))
@@ -379,21 +401,30 @@ def _relabel(path: Path, code: str) -> None:
 
     table = pq.read_table(path)
     idx = table.schema.get_field_index("code")
-    table = table.set_column(idx, "code", pa.array([code] * table.num_rows, pa.string()))
+    table = table.set_column(
+        idx, "code", pa.array([code] * table.num_rows, pa.string())
+    )
     pq.write_table(table, path)
 
 
 def main(argv: list[str] | None = None) -> int:
     """``c8val summarize`` (arguments after the subcommand word)."""
     ap = argparse.ArgumentParser(prog="c8val summarize")
-    ap.add_argument("--code", required=True,
-                    help="c7, c8 or a variant such as c7-generic (written to the code column)")
+    ap.add_argument(
+        "--code",
+        required=True,
+        help="c7, c8 or a variant such as c7-generic (written to the code column)",
+    )
     ap.add_argument("--run-dir", required=True, type=Path)
     ap.add_argument("--case", required=True, type=Path)
     ap.add_argument("--block", required=True, type=int)
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--h-start-m", type=float, default=None, help="C7 fixed-depth injection height")
-    ap.add_argument("--t-first-gcm2", type=float, default=None, help="C7 Xmax reference depth")
+    ap.add_argument(
+        "--h-start-m", type=float, default=None, help="C7 fixed-depth injection height"
+    )
+    ap.add_argument(
+        "--t-first-gcm2", type=float, default=None, help="C7 Xmax reference depth"
+    )
     args = ap.parse_args(argv)
     family = args.code.split("-")[0]
     if family not in ("c7", "c8"):
@@ -407,7 +438,11 @@ def main(argv: list[str] | None = None) -> int:
         case = json.loads(find_case(str(args.case), repo / "cases").read_text())
     if args.out.suffix == ".parquet":
         args.out = args.out.parent
-    if family == "c7" and args.h_start_m is None and case.get("start", {}).get("mode") == "fixed_depth":
+    if (
+        family == "c7"
+        and args.h_start_m is None
+        and case.get("start", {}).get("mode") == "fixed_depth"
+    ):
         args.h_start_m = float(case["start"]["height_m"])
     if family == "c7":
         s, sh = summarize_c7(

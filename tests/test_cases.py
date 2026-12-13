@@ -34,12 +34,20 @@ SHOWER = {
     "overrides": {},
     "analysis": {"radial_edges_m": [0, 75, 125], "azimuth_bins": 1},
     "gates": [
-        {"metric": "density_ratio", "select": {"r_max_m": 300}, "kind": "ratio", "tol": 0.1,
-         "unit": "1"}
+        {
+            "metric": "density_ratio",
+            "select": {"r_max_m": 300},
+            "kind": "ratio",
+            "tol": 0.1,
+            "unit": "1",
+        }
     ],
     "record": [{"metric": "photons_total"}],
     "commands": [
-        {"name": "run", "argv": ["{python}", "-c", "pass", "{out}", "{raw}", "{repo}", "{case}"]}
+        {
+            "name": "run",
+            "argv": ["{python}", "-c", "pass", "{out}", "{raw}", "{repo}", "{case}"],
+        }
     ],
 }
 
@@ -155,21 +163,35 @@ def test_command_validation():
 
 def test_replay_and_build_and_response_kinds():
     replay = {
-        "id": "replay.segments", "name": "Replay", "stage": 2, "kind": "replay",
-        "description": "d", "segments": "fixtures/segments/a.csv",
-        "emitters": ["c8", "reference"], "record": [{"metric": "yield"}],
+        "id": "replay.segments",
+        "name": "Replay",
+        "stage": 2,
+        "kind": "replay",
+        "description": "d",
+        "segments": "fixtures/segments/a.csv",
+        "emitters": ["c8", "reference"],
+        "record": [{"metric": "yield"}],
     }
     assert validate_case(replay)["kind"] == "replay"
     with pytest.raises(ConfigError, match="unknown emitter"):
         validate_case({**replay, "emitters": ["c9"]})
     build = {
-        "id": "build.generic-vs-opt", "name": "Build", "stage": 1, "kind": "build",
-        "description": "d", "gates": [{"metric": "m", "kind": "difference", "tol": 0.01}],
+        "id": "build.generic-vs-opt",
+        "name": "Build",
+        "stage": 1,
+        "kind": "build",
+        "description": "d",
+        "gates": [{"metric": "m", "kind": "difference", "tol": 0.01}],
     }
     assert validate_case(build)["kind"] == "build"
     response = {
-        "id": "response.one", "name": "Response", "stage": 4, "kind": "response",
-        "description": "d", "samples": ["shower.gamma-100gev"], "obdeect": {"config": "x"},
+        "id": "response.one",
+        "name": "Response",
+        "stage": 4,
+        "kind": "response",
+        "description": "d",
+        "samples": ["shower.gamma-100gev"],
+        "obdeect": {"config": "x"},
         "record": [{"metric": "m"}],
     }
     assert validate_case(response)["kind"] == "response"
@@ -178,13 +200,37 @@ def test_replay_and_build_and_response_kinds():
 
 
 def test_expand_command_replaces_known_placeholders_only():
-    argv = ["{python}", "-m", "x", "--out={out}", "--raw", "{raw}", "{repo}", "{case}", "{other}", "{}"]
+    argv = [
+        "{python}",
+        "-m",
+        "x",
+        "--out={out}",
+        "--raw",
+        "{raw}",
+        "{repo}",
+        "{case}",
+        "{other}",
+        "{}",
+    ]
     expanded = expand_command(
-        argv, python="/usr/bin/python3", case="/c/a.json", out="/o/a", raw="/raw", repo="/repo"
+        argv,
+        python="/usr/bin/python3",
+        case="/c/a.json",
+        out="/o/a",
+        raw="/raw",
+        repo="/repo",
     )
     assert expanded == [
-        "/usr/bin/python3", "-m", "x", "--out=/o/a", "--raw", "/raw", "/repo", "/c/a.json",
-        "{other}", "{}",
+        "/usr/bin/python3",
+        "-m",
+        "x",
+        "--out=/o/a",
+        "--raw",
+        "/raw",
+        "/repo",
+        "/c/a.json",
+        "{other}",
+        "{}",
     ]
 
 
@@ -208,10 +254,13 @@ def test_load_suite_resolves_paths_relative_to_suite(tmp_path):
     second = copy.deepcopy(SHOWER)
     second["id"] = "shower.second"
     _write(tmp_path / "cases" / "shower" / "b.json", second)
-    suite_path = _write(tmp_path / "suites" / "s.json", {
-        "id": "smoke",
-        "cases": ["../cases/shower/a.json", "../cases/shower/b.json"],
-    })
+    suite_path = _write(
+        tmp_path / "suites" / "s.json",
+        {
+            "id": "smoke",
+            "cases": ["../cases/shower/a.json", "../cases/shower/b.json"],
+        },
+    )
     suite = load_suite(suite_path)
     assert suite["id"] == "smoke"
     assert [c["id"] for c in suite["cases"]] == ["shower.gamma-100gev", "shower.second"]
@@ -222,7 +271,9 @@ def test_load_suite_missing_case_and_duplicate_ids(tmp_path):
     missing = _write(tmp_path / "s1.json", {"id": "s", "cases": ["cases/nope.json"]})
     with pytest.raises(ConfigError, match="case file not found"):
         load_suite(missing)
-    dup = _write(tmp_path / "s2.json", {"id": "s", "cases": ["cases/a.json", "cases/a.json"]})
+    dup = _write(
+        tmp_path / "s2.json", {"id": "s", "cases": ["cases/a.json", "cases/a.json"]}
+    )
     with pytest.raises(ConfigError, match="duplicate case id"):
         load_suite(dup)
 

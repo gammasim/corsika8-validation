@@ -1,9 +1,9 @@
 import pytest
 
 from corsika8_validation.cards import (
+    C7_BINARY,
     C8_ATMOSPHERE_IMAGE,
     C8_BINARY,
-    C7_BINARY,
     ConfigError,
     UnmatchedConfig,
     build_block,
@@ -12,10 +12,16 @@ from corsika8_validation.cards import (
 from corsika8_validation.seeds import block_seed, c7_seed_lines
 
 LEGACY = {
-    "id": "legacy.g100-z20", "kind": "shower", "primary": "gamma",
-    "energy_gev": 100, "zenith_deg": 20, "azimuth_deg": 0,
+    "id": "legacy.g100-z20",
+    "kind": "shower",
+    "primary": "gamma",
+    "energy_gev": 100,
+    "zenith_deg": 20,
+    "azimuth_deg": 0,
     "start": {"mode": "fixed_height", "height_m": 25000},
-    "showers": 50, "block_size": 50, "inputs": {"mode": "legacy"},
+    "showers": 50,
+    "block_size": 50,
+    "inputs": {"mode": "legacy"},
 }
 
 # run-c7.sh (defaults) for E=100, zenith 20, N=50, FIXHEI 25000 m, block 0; the EPOPAR and DATDIR
@@ -37,12 +43,27 @@ TABLES = [
 
 def legacy_card_lines(seed):
     return [
-        "RUNNR 1", "EVTNR 1", "NSHOW 50", "PRMPAR 1", "ESLOPE -2.0",
-        "ERANGE 100 100", "THETAP 20 20", "PHIP 0. 0.", "VIEWCONE 0. 0.",
+        "RUNNR 1",
+        "EVTNR 1",
+        "NSHOW 50",
+        "PRMPAR 1",
+        "ESLOPE -2.0",
+        "ERANGE 100 100",
+        "THETAP 20 20",
+        "PHIP 0. 0.",
+        "VIEWCONE 0. 0.",
         *c7_seed_lines(seed),
-        "OBSLEV 215600.", "ATMOSPHERE 99 Y", "IACT ATMOFILE atmprof1.dat",
-        "IACT impact_correction off", "MAGNET 50.0 0.0", "ARRANG 0.",
-        "ECUTS 0.3 0.1 0.02 0.02", "CERSIZ 5.", "CWAVLG 240. 1000.", "CERFIL 0", "CSCAT 1 0. 0.",
+        "OBSLEV 215600.",
+        "ATMOSPHERE 99 Y",
+        "IACT ATMOFILE atmprof1.dat",
+        "IACT impact_correction off",
+        "MAGNET 50.0 0.0",
+        "ARRANG 0.",
+        "ECUTS 0.3 0.1 0.02 0.02",
+        "CERSIZ 5.",
+        "CWAVLG 240. 1000.",
+        "CERFIL 0",
+        "CSCAT 1 0. 0.",
         "TELESCOPE 0.0 0.0 1250.0 1250.0",
         "TELESCOPE 5000.0 0.0 1250.0 1250.0",
         "TELESCOPE 10000.0 0.0 1250.0 1250.0",
@@ -50,14 +71,25 @@ def legacy_card_lines(seed):
         "TELESCOPE 20000.0 0.0 1250.0 1250.0",
         "TELESCOPE 30000.0 0.0 1250.0 1250.0",
         "TELESCOPE -10000.0 0.0 1250.0 1250.0",
-        "LONGI T 10. F T", "MAXPRT 0", "FIXHEI 2500000.0 0", "TSTART T", "MUADDI F", "MUMULT T",
-        "ECTMAP 1.e6", *TABLES, "DIRECT ./", "TELFIL telescope.iact", "EXIT",
+        "LONGI T 10. F T",
+        "MAXPRT 0",
+        "FIXHEI 2500000.0 0",
+        "TSTART T",
+        "MUADDI F",
+        "MUMULT T",
+        "ECTMAP 1.e6",
+        *TABLES,
+        "DIRECT ./",
+        "TELFIL telescope.iact",
+        "EXIT",
     ]
 
 
 def test_legacy_c7_card_matches_run_c7():
     b = build_block(LEGACY, "c7", 0)
-    assert b.card.splitlines() == legacy_card_lines(block_seed("legacy.g100-z20", "c7", 0))
+    assert b.card.splitlines() == legacy_card_lines(
+        block_seed("legacy.g100-z20", "c7", 0)
+    )
     assert b.overrides == []
     assert b.time_shift_ns == 0.0
     assert b.binary == C7_BINARY
@@ -67,23 +99,70 @@ def test_legacy_c8_argv_matches_run_c8():
     seed = block_seed("legacy.g100-z20", "c8", 0)
     b = build_block(LEGACY, "c8", 0)
     assert b.argv == [
-        "-E", "100", "-p", "22", "-z", "20", "-a", "0", "-s", str(seed), "-N", "50",
-        "--atmosphere", C8_ATMOSPHERE_IMAGE,
-        "--observation-level", "2156", "--injection-height", "25000", "--force-interaction",
-        "--emcut", "0.02", "--mucut", "0.1", "--hadcut", "0.3",
-        "--cher-obs-radius", "12.5", "--cher-obs-z", "12.5",
-        "--cher-obs-x", "0", "50", "100", "150", "200", "300", "-100",
-        "--cher-wlmin", "240", "--cher-wlmax", "1000", "--cher-bunch", "5",
-        "--cher-refraction", "true", "--cher-scatter-n", "1", "--cher-scatter-x", "0",
-        "-f", "out",
+        "-E",
+        "100",
+        "-p",
+        "22",
+        "-z",
+        "20",
+        "-a",
+        "0",
+        "-s",
+        str(seed),
+        "-N",
+        "50",
+        "--atmosphere",
+        C8_ATMOSPHERE_IMAGE,
+        "--observation-level",
+        "2156",
+        "--injection-height",
+        "25000",
+        "--force-interaction",
+        "--emcut",
+        "0.02",
+        "--mucut",
+        "0.1",
+        "--hadcut",
+        "0.3",
+        "--cher-obs-radius",
+        "12.5",
+        "--cher-obs-z",
+        "12.5",
+        "--cher-obs-x",
+        "0",
+        "50",
+        "100",
+        "150",
+        "200",
+        "300",
+        "-100",
+        "--cher-wlmin",
+        "240",
+        "--cher-wlmax",
+        "1000",
+        "--cher-bunch",
+        "5",
+        "--cher-refraction",
+        "true",
+        "--cher-scatter-n",
+        "1",
+        "--cher-scatter-x",
+        "0",
+        "-f",
+        "out",
     ]
     assert b.binary == C8_BINARY
     assert b.card is None
 
 
 def test_muon_fixed_depth():
-    case = {**LEGACY, "id": "legacy.mu20", "primary": "mu-", "energy_gev": 20,
-            "start": {"mode": "fixed_depth", "depth_gcm2": 135.794, "height_m": 15001.15}}
+    case = {
+        **LEGACY,
+        "id": "legacy.mu20",
+        "primary": "mu-",
+        "energy_gev": 20,
+        "start": {"mode": "fixed_depth", "depth_gcm2": 135.794, "height_m": 15001.15},
+    }
     c7 = build_block(case, "c7", 0)
     lines = c7.card.splitlines()
     assert "FIXCHI 135.794" in lines
@@ -111,13 +190,18 @@ def test_proton_hadronic_settings():
     assert "HILOW 79.4328" in build_block(case, "c7", 0).card.splitlines()
     argv = build_block(case, "c8", 0).argv
     i = argv.index("-M")
-    assert argv[i:i + 4] == ["-M", "EPOS-LHC-R", "-T", "79.4328"]
+    assert argv[i : i + 4] == ["-M", "EPOS-LHC-R", "-T", "79.4328"]
     assert argv[argv.index("-p") + 1] == "2212"
 
 
 def test_reuse_and_max_bunches_and_telescope_y():
-    case = {**LEGACY, "id": "reuse.g100", "reuse": {"n": 20, "radius_m": 500},
-            "max_bunches": 1000, "telescopes": {"x_m": [0, 50], "y_m": [0, 10], "z_m": 12.5, "radius_m": 12.5}}
+    case = {
+        **LEGACY,
+        "id": "reuse.g100",
+        "reuse": {"n": 20, "radius_m": 500},
+        "max_bunches": 1000,
+        "telescopes": {"x_m": [0, 50], "y_m": [0, 10], "z_m": 12.5, "radius_m": 12.5},
+    }
     lines = build_block(case, "c7", 0).card.splitlines()
     assert "CSCAT 20 50000. 0." in lines
     assert "IACT MAX_BUNCHES 1000" in lines
@@ -126,16 +210,31 @@ def test_reuse_and_max_bunches_and_telescope_y():
     assert argv[argv.index("--cher-scatter-n") + 1] == "20"
     assert argv[argv.index("--cher-scatter-x") + 1] == "500"
     assert argv[argv.index("--cher-max-bunches") + 1] == "1000"
-    assert argv[argv.index("--cher-obs-y") + 1:argv.index("--cher-obs-y") + 3] == ["0", "10"]
+    assert argv[argv.index("--cher-obs-y") + 1 : argv.index("--cher-obs-y") + 3] == [
+        "0",
+        "10",
+    ]
 
 
 def test_overrides_are_applied_and_recorded():
-    case = {**LEGACY, "id": "ov.g100", "overrides": {
-        "c8": {"max_deflection_angle": 0.001}, "c7": {"ecuts": [0.3, 0.1, 1, 1]}}}
+    case = {
+        **LEGACY,
+        "id": "ov.g100",
+        "overrides": {
+            "c8": {"max_deflection_angle": 0.001},
+            "c7": {"ecuts": [0.3, 0.1, 1, 1]},
+        },
+    }
     c7 = build_block(case, "c7", 0)
     assert "ECUTS 0.3 0.1 1. 1." in c7.card.splitlines()
-    assert c7.overrides == [{"code": "c7", "key": "ecuts", "default": [0.3, 0.1, 0.02, 0.02],
-                             "value": [0.3, 0.1, 1, 1]}]
+    assert c7.overrides == [
+        {
+            "code": "c7",
+            "key": "ecuts",
+            "default": [0.3, 0.1, 0.02, 0.02],
+            "value": [0.3, 0.1, 1, 1],
+        }
+    ]
     c8 = build_block(case, "c8", 0)
     i = c8.argv.index("--max-deflection-angle")
     assert c8.argv[i + 1] == "0.001"
@@ -178,6 +277,7 @@ def test_site_mode_needs_resolved_inputs():
 def test_cards_main_prints_card(capsys, tmp_path):
     f = tmp_path / "case.json"
     import json
+
     f.write_text(json.dumps(LEGACY))
     assert main(["--case", str(f), "--code", "c7", "--block", "0"]) == 0
     assert "NSHOW 50" in capsys.readouterr().out

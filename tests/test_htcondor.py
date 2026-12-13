@@ -6,16 +6,30 @@ import pytest
 from corsika8_validation import htcondor
 from corsika8_validation.execute import Env, block_dir
 
-LEG = {"id": "legacy.g100-z20", "kind": "shower", "primary": "gamma", "energy_gev": 100,
-       "zenith_deg": 20, "azimuth_deg": 0, "start": {"mode": "fixed_height", "height_m": 25000},
-       "showers": 100, "block_size": 50, "inputs": {"mode": "legacy"}}
+LEG = {
+    "id": "legacy.g100-z20",
+    "kind": "shower",
+    "primary": "gamma",
+    "energy_gev": 100,
+    "zenith_deg": 20,
+    "azimuth_deg": 0,
+    "start": {"mode": "fixed_height", "height_m": 25000},
+    "showers": 100,
+    "block_size": 50,
+    "inputs": {"mode": "legacy"},
+}
 SHORT = {**LEG, "id": "short.g10", "energy_gev": 10, "showers": 50}
 
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    for key, sub in [("C8VAL_WORKSPACE", "ws"), ("C8VAL_IMAGES", "img"), ("C8VAL_RAW", "raw"),
-                     ("C8VAL_TABLES", "tables"), ("C8VAL_PROPOSAL", "prop")]:
+    for key, sub in [
+        ("C8VAL_WORKSPACE", "ws"),
+        ("C8VAL_IMAGES", "img"),
+        ("C8VAL_RAW", "raw"),
+        ("C8VAL_TABLES", "tables"),
+        ("C8VAL_PROPOSAL", "prop"),
+    ]:
         monkeypatch.setenv(key, str(tmp_path / sub))
     return Env.from_environ()
 
@@ -38,8 +52,14 @@ def test_jobs_one_per_block_and_code(env):
 
 def test_render_submit_file(env):
     jobs = htcondor.jobs_for([LEG], ["c7", "c8"], {LEG["id"]: None})
-    text = htcondor.render_submit(jobs, env=env, revision="rev1",
-                                  template=htcondor.Env.from_environ().repo / "containers/htcondor" / htcondor.TEMPLATE)
+    text = htcondor.render_submit(
+        jobs,
+        env=env,
+        revision="rev1",
+        template=htcondor.Env.from_environ().repo
+        / "containers/htcondor"
+        / htcondor.TEMPLATE,
+    )
     assert text.count("\nqueue\n") == 4
     assert "universe = vanilla" in text
     assert "request_cpus = 1" in text
@@ -55,7 +75,9 @@ def test_dry_run_prints_and_submits_nothing(env, tmp_path, monkeypatch, capsys):
     case = tmp_path / "case.json"
     case.write_text(json.dumps(LEG))
     monkeypatch.setattr(subprocess, "run", no_subprocess)
-    rc = htcondor.main(["--case", str(case), "--codes", "c7", "c8", "--revision", "rev1", "--dry-run"])
+    rc = htcondor.main(
+        ["--case", str(case), "--codes", "c7", "c8", "--revision", "rev1", "--dry-run"]
+    )
     assert rc == 0
     out = capsys.readouterr().out
     assert out.count("queue") == 4
@@ -70,8 +92,19 @@ def test_only_missing_skips_done_blocks(env, tmp_path, monkeypatch, capsys):
     (bd / "provenance.json").write_text(json.dumps({"status": "done"}))
     (bd / "summary.parquet").write_bytes(b"x")
     monkeypatch.setattr(subprocess, "run", no_subprocess)
-    rc = htcondor.main(["--case", str(case), "--codes", "c7", "c8", "--revision", "rev1",
-                        "--only-missing", "--dry-run"])
+    rc = htcondor.main(
+        [
+            "--case",
+            str(case),
+            "--codes",
+            "c7",
+            "c8",
+            "--revision",
+            "rev1",
+            "--only-missing",
+            "--dry-run",
+        ]
+    )
     assert rc == 0
     assert capsys.readouterr().out.count("queue") == 3
 

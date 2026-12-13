@@ -23,7 +23,9 @@ def find_repo(start: str | Path) -> Path:
     """Nearest ancestor holding ``pyproject.toml`` and ``docs/design.md``; else the cwd."""
     path = Path(start).resolve()
     for parent in [path, *path.parents]:
-        if (parent / "pyproject.toml").is_file() and (parent / "docs" / "design.md").is_file():
+        if (parent / "pyproject.toml").is_file() and (
+            parent / "docs" / "design.md"
+        ).is_file():
             return parent
     return Path.cwd()
 
@@ -53,19 +55,33 @@ def check_requirements(requires: list[str], repo: Path) -> list[dict[str, Any]]:
         elif key in inputs:
             kind, entry = "fixture", inputs[key]
         else:
-            rows.append({"key": key, "ok": False,
-                         "detail": "not listed in containers/images.json or fixtures/inputs.json"})
+            rows.append(
+                {
+                    "key": key,
+                    "ok": False,
+                    "detail": "not listed in containers/images.json or fixtures/inputs.json",
+                }
+            )
             continue
         path = entry.get("path") if isinstance(entry, dict) else None
         if not isinstance(path, str) or not path:
-            rows.append({"key": key, "kind": kind, "ok": False, "detail": "no path recorded"})
+            rows.append(
+                {"key": key, "kind": kind, "ok": False, "detail": "no path recorded"}
+            )
             continue
         resolved = Path(os.path.expandvars(path))
         if not resolved.is_absolute():
             resolved = repo / resolved
         ok = resolved.exists()
-        rows.append({"key": key, "kind": kind, "path": str(resolved), "ok": ok,
-                     "detail": str(resolved) if ok else f"missing: {resolved}"})
+        rows.append(
+            {
+                "key": key,
+                "kind": kind,
+                "path": str(resolved),
+                "ok": ok,
+                "detail": str(resolved) if ok else f"missing: {resolved}",
+            }
+        )
     return rows
 
 
@@ -86,8 +102,12 @@ def _run_commands(
             repo=str(repo),
         )
         log = logs / f"{name}.log"
-        row: dict[str, Any] = {"name": name, "argv": argv, "log": f"logs/{name}.log",
-                               "returncode": None}
+        row: dict[str, Any] = {
+            "name": name,
+            "argv": argv,
+            "log": f"logs/{name}.log",
+            "returncode": None,
+        }
         rows.append(row)
         try:
             with log.open("w", encoding="utf-8") as handle:
@@ -105,22 +125,27 @@ def _run_commands(
             row["status"] = BLOCKED
             return BLOCKED, f"command {name!r} reported a missing prerequisite (exit 3)"
         row["status"] = ERROR
-        return ERROR, f"command {name!r} exited with {completed.returncode}; see logs/{name}.log"
+        return (
+            ERROR,
+            f"command {name!r} exited with {completed.returncode}; see logs/{name}.log",
+        )
     return None, ""
 
 
 def _is_number(value: Any) -> bool:
-    return value is None or (isinstance(value, (int, float)) and not isinstance(value, bool))
+    return value is None or (
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+    )
 
 
 def _check_metrics(rows: Any) -> list[dict[str, Any]]:
     if not isinstance(rows, list):
-        raise ValueError("metrics must be a list of metric rows")
+        raise ValueError("metrics must be a list of metric rows")  # noqa: TRY004
     for index, row in enumerate(rows):
         if not isinstance(row, dict) or not isinstance(row.get("metric"), str):
-            raise ValueError(f"metrics[{index}] needs a string 'metric'")
+            raise ValueError(f"metrics[{index}] needs a string 'metric'")  # noqa: TRY004
         if not isinstance(row.get("bin", {}), dict):
-            raise ValueError(f"metrics[{index}].bin must be an object")
+            raise ValueError(f"metrics[{index}].bin must be an object")  # noqa: TRY004
         for key in ("value", "lo", "hi"):
             if not _is_number(row.get(key)):
                 raise ValueError(f"metrics[{index}].{key} must be a number or null")
@@ -145,32 +170,40 @@ def _read_metrics(path: Path) -> tuple[str | None, str, list[dict[str, Any]]]:
         return ERROR, f"invalid metrics.json: {exc}", []
 
 
-def _record(specs: list[dict[str, Any]], metrics: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+def _record(
+    specs: list[dict[str, Any]], metrics: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[str]]:
     """Report-only rows for ``record`` entries, and the problems found (no match)."""
     rows: list[dict[str, Any]] = []
     problems: list[str] = []
     for spec in specs:
         select = spec.get("select", {})
         matched = [
-            m for m in metrics
-            if m["metric"] == spec["metric"] and gates.select_matches(select, m.get("bin", {}))
+            m
+            for m in metrics
+            if m["metric"] == spec["metric"]
+            and gates.select_matches(select, m.get("bin", {}))
         ]
         if not matched:
             problems.append(f"record {spec['metric']}: no metric matches")
         for m in matched:
             value = m.get("value")
-            rows.append({
-                "metric": m["metric"],
-                "bin": m.get("bin", {}),
-                "value": value,
-                "lo": m.get("lo", value),
-                "hi": m.get("hi", value),
-                "status": RECORDED,
-            })
+            rows.append(
+                {
+                    "metric": m["metric"],
+                    "bin": m.get("bin", {}),
+                    "value": value,
+                    "lo": m.get("lo", value),
+                    "hi": m.get("hi", value),
+                    "status": RECORDED,
+                }
+            )
     return rows, problems
 
 
-def _execute(case: dict[str, Any], repo: Path, out: Path, result: dict[str, Any]) -> tuple[str, str]:
+def _execute(
+    case: dict[str, Any], repo: Path, out: Path, result: dict[str, Any]
+) -> tuple[str, str]:
     result["requirements"] = check_requirements(case["requires"], repo)
     missing = [r for r in result["requirements"] if not r["ok"]]
     if missing:
@@ -235,27 +268,33 @@ def _run_case(case: dict[str, Any], repo: Path, out_root: Path) -> dict[str, Any
     }
     try:
         status, message = _execute(case, repo, out, result)
-    except Exception as exc:  # a broken case must not stop the suite
+    except Exception as exc:  # noqa: BLE001  # a broken case must not stop the suite
         status, message = ERROR, f"{type(exc).__name__}: {exc}"
     result["status"] = status
     result["exit_code"] = EXIT_CODES[status]
     result["message"] = message
-    (out / "result.json").write_text(json.dumps(_jsonable(result), indent=2) + "\n", encoding="utf-8")
+    (out / "result.json").write_text(
+        json.dumps(_jsonable(result), indent=2) + "\n", encoding="utf-8"
+    )
     return result
 
 
-def _run_cases(cases: list[dict[str, Any]], repo: Path, out_dir: Path, suite_id: str | None) -> dict[str, Any]:
+def _run_cases(
+    cases: list[dict[str, Any]], repo: Path, out_dir: Path, suite_id: str | None
+) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     entries = []
     for case in cases:
         result = _run_case(case, repo, out_dir)
-        entries.append({
-            "id": case["id"],
-            "name": case["name"],
-            "status": result["status"],
-            "message": result["message"],
-            "result": f"{case['id']}/result.json",
-        })
+        entries.append(
+            {
+                "id": case["id"],
+                "name": case["name"],
+                "status": result["status"],
+                "message": result["message"],
+                "result": f"{case['id']}/result.json",
+            }
+        )
     overall = worst([entry["status"] for entry in entries])
     summary = {
         "suite": suite_id,
@@ -263,18 +302,24 @@ def _run_cases(cases: list[dict[str, Any]], repo: Path, out_dir: Path, suite_id:
         "exit_code": EXIT_CODES[overall],
         "cases": entries,
     }
-    (out_dir / "summary.json").write_text(json.dumps(_jsonable(summary), indent=2) + "\n", encoding="utf-8")
+    (out_dir / "summary.json").write_text(
+        json.dumps(_jsonable(summary), indent=2) + "\n", encoding="utf-8"
+    )
     return summary
 
 
-def run_case(case_path: str | Path, out_dir: str | Path, repo: str | Path | None = None) -> dict[str, Any]:
+def run_case(
+    case_path: str | Path, out_dir: str | Path, repo: str | Path | None = None
+) -> dict[str, Any]:
     """Run one case into ``out_dir``; writes and returns the summary (one case)."""
     case = load_case(case_path)
     root = Path(repo).resolve() if repo else find_repo(case_path)
     return _run_cases([case], root, Path(out_dir).resolve(), None)
 
 
-def run_suite(suite_path: str | Path, out_dir: str | Path, repo: str | Path | None = None) -> dict[str, Any]:
+def run_suite(
+    suite_path: str | Path, out_dir: str | Path, repo: str | Path | None = None
+) -> dict[str, Any]:
     """Run every case of a suite into ``out_dir``; writes and returns the summary."""
     suite = load_suite(suite_path)
     root = Path(repo).resolve() if repo else find_repo(suite_path)

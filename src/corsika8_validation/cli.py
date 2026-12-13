@@ -59,7 +59,9 @@ def parser() -> argparse.ArgumentParser:
     execution.add_argument("--out", required=True, type=Path, help="output directory")
     rendered = commands.add_parser("report", help="write a Markdown report")
     rendered.add_argument("results", type=Path, metavar="RESULTS_DIR")
-    rendered.add_argument("--out", required=True, type=Path, help="Markdown file to write")
+    rendered.add_argument(
+        "--out", required=True, type=Path, help="Markdown file to write"
+    )
     return result
 
 

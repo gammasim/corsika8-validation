@@ -23,9 +23,10 @@ phi, so it is the quantity to compare. cx, cy, cz are written for phi = 0 only.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any
 
 from .segments import (
     FLAG_INDEX_UNAVAILABLE,
@@ -52,7 +53,9 @@ class ReferenceConfig:
     wl_min_nm: float = 240.0  # CWAVLG
     wl_max_nm: float = 1000.0
     cyield_per_cm: float | None = None  # None: computed from the band (corsika.F:19874)
-    wemis_min: float = 0.0  # C(29) angular cut on the photon (cosine to -z); "usually 0"
+    wemis_min: float = (
+        0.0  # C(29) angular cut on the photon (cosine to -z); "usually 0"
+    )
     alpha_inv: float = ALPHA_INV
 
 
@@ -69,9 +72,13 @@ class SegmentEmission:
     cut_ambiguous: int = 0  # sub-steps whose angular cut depends on the azimuth
 
 
-def cyield_per_cm(wl_min_nm: float, wl_max_nm: float, alpha_inv: float = ALPHA_INV) -> float:
+def cyield_per_cm(
+    wl_min_nm: float, wl_max_nm: float, alpha_inv: float = ALPHA_INV
+) -> float:
     """CYIELD = 2 pi alpha (1/lambda_min - 1/lambda_max) in 1/cm (corsika.F:19874)."""
-    return (wl_max_nm - wl_min_nm) / (wl_min_nm * wl_max_nm) * 2.0e7 * math.pi / alpha_inv
+    return (
+        (wl_max_nm - wl_min_nm) / (wl_min_nm * wl_max_nm) * 2.0e7 * math.pi / alpha_inv
+    )
 
 
 def loglinear_index(segment: Segment) -> IndexFunction:
@@ -85,7 +92,7 @@ def loglinear_index(segment: Segment) -> IndexFunction:
         if z1 == z0:
             return segment.n0
         frac = (z_m - z0) / (z1 - z0)
-        return 1.0 + a0 ** (1.0 - frac) * a1 ** frac
+        return 1.0 + a0 ** (1.0 - frac) * a1**frac
 
     return index
 
@@ -165,11 +172,13 @@ def emit_segment(
     zmid = 0.5 * (zbeg + zend)
     eta1m = index(zmid / CM_PER_M)  # ETA1M = REFIDX(0.5 (ZBEG+ZEND))
     if min(eta1i, eta1e, eta1m) <= 1.0:
-        raise ValueError(f"segment {seg.key}: refractive index must exceed 1 for the CERENK logic")
+        raise ValueError(
+            f"segment {seg.key}: refractive index must exceed 1 for the CERENK logic"
+        )
 
     bemx = max(betae * eta1e, betai * eta1i)  # corsika.F:77140
     cintens = cyield * charge * charge
-    photct = cintens * stepcr * (1.0 - 1.0 / bemx ** 2)
+    photct = cintens * stepcr * (1.0 - 1.0 / bemx**2)
     # MSTEPC = PHOTCT/CERSIZ + 1 (Fortran truncation of the double result)
     mstepc = math.trunc(photct / cfg.cersiz + 1.0)
     if mstepc < 1:
@@ -191,9 +200,10 @@ def emit_segment(
         < 2.0e-3 * wmean
     ):
         loopfl = 1
-    elif zbeg ** 2 * abs(
-        (eta1i - 1.0) * (eta1e - 1.0) / (eta1m - 1.0) ** 2 - 1.0
-    ) < (10.0 * abs(wmean)) ** 2:
+    elif (
+        zbeg**2 * abs((eta1i - 1.0) * (eta1e - 1.0) / (eta1m - 1.0) ** 2 - 1.0)
+        < (10.0 * abs(wmean)) ** 2
+    ):
         loopfl = 2
     else:
         loopfl = 3
@@ -249,27 +259,31 @@ def emit_segment(
             continue
         w0 = min(1.0, w0)
 
-        out.bunches.append(Bunch(
-            event_id=seg.event_id,
-            track_id=seg.track_id,
-            segment=seg.segment,
-            substep=k,
-            photons=photcm,
-            x=xem / CM_PER_M,
-            y=yem / CM_PER_M,
-            z=zem / CM_PER_M,
-            t=temis * NS_PER_S,
-            cx=u0,
-            cy=v0,
-            cz=-w0,
-            cos_cone=cos_cone,
-        ))
+        out.bunches.append(
+            Bunch(
+                event_id=seg.event_id,
+                track_id=seg.track_id,
+                segment=seg.segment,
+                substep=k,
+                photons=photcm,
+                x=xem / CM_PER_M,
+                y=yem / CM_PER_M,
+                z=zem / CM_PER_M,
+                t=temis * NS_PER_S,
+                cx=u0,
+                cy=v0,
+                cz=-w0,
+                cos_cone=cos_cone,
+            )
+        )
     if not out.bunches:
         out.status = "no_bunches"
     return out
 
 
-def _wemis_range(umean: float, vmean: float, wmean: float, cos_cone: float) -> tuple[float, float]:
+def _wemis_range(
+    umean: float, vmean: float, wmean: float, cos_cone: float
+) -> tuple[float, float]:
     """Range of WEMIS over the azimuth (WEMIS = W cos - S sin(theta) sin(phi))."""
     s2 = max(MIN_SIN2, umean * umean + vmean * vmean)
     if s2 <= VERTICAL_SIN2:

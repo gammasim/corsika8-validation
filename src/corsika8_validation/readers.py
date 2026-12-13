@@ -101,9 +101,11 @@ class Bunches:
         return int(self.photons.shape[0])
 
     @classmethod
-    def empty(cls, plane_z_m: float = 0.0) -> "Bunches":
+    def empty(cls, plane_z_m: float = 0.0) -> Bunches:
         z = np.zeros(0, dtype=np.float64)
-        return cls(z, z.copy(), z.copy(), z.copy(), z.copy(), z.copy(), z.copy(), plane_z_m)
+        return cls(
+            z, z.copy(), z.copy(), z.copy(), z.copy(), z.copy(), z.copy(), plane_z_m
+        )
 
 
 @dataclass
@@ -169,7 +171,9 @@ def c7_array_offset_m(impact_cm: float) -> float:
     return -float(impact_cm) / 100.0
 
 
-def c7_bunches(raw: Any, telescope: Telescope, offset_x_m: float, offset_y_m: float) -> Bunches:
+def c7_bunches(
+    raw: Any, telescope: Telescope, offset_x_m: float, offset_y_m: float
+) -> Bunches:
     """Convert eventio photon bunches of one telescope to validation-frame ``Bunches``.
 
     ``raw`` is a structured array with fields x, y (cm, relative to the shifted telescope
@@ -193,7 +197,7 @@ def c7_bunches(raw: Any, telescope: Telescope, offset_x_m: float, offset_y_m: fl
 def _header_value(header: Any, name: str, default: float = float("nan")) -> float:
     try:
         return float(header[name])
-    except (KeyError, ValueError, TypeError, IndexError, ValueError):
+    except KeyError, ValueError, TypeError, IndexError:
         return default
 
 
@@ -205,7 +209,8 @@ def c7_header_info(header: Any) -> dict[str, float]:
         "zenith_deg": math.degrees(zen) if math.isfinite(zen) else float("nan"),
         "azimuth_deg": math.degrees(azi) if math.isfinite(azi) else float("nan"),
         "energy_gev": _header_value(header, "total_energy"),
-        "first_interaction_height_m": _header_value(header, "first_interaction_height") / 100.0,
+        "first_interaction_height_m": _header_value(header, "first_interaction_height")
+        / 100.0,
         "run_number": _header_value(header, "run_number"),
     }
 
@@ -236,7 +241,9 @@ def iter_c7_showers(
         yield _c7_shower(group, telescopes, index)
 
 
-def _c7_shower(group: list[Any], telescopes: tuple[Telescope, ...], index: int) -> ShowerLight:
+def _c7_shower(
+    group: list[Any], telescopes: tuple[Telescope, ...], index: int
+) -> ShowerLight:
     reuses = []
     for ev in group:
         off_x = c7_array_offset_m(ev.impact_x)
@@ -291,7 +298,9 @@ class C7Run:
 # ---------------------------------------------------------------------------
 
 
-def c8_telescopes(config: Mapping[str, Any], z_m: float | Iterable[float]) -> tuple[Telescope, ...]:
+def c8_telescopes(
+    config: Mapping[str, Any], z_m: float | Iterable[float]
+) -> tuple[Telescope, ...]:
     """Telescopes of one array use from the Cherenkov config.yaml.
 
     Observer ids are 0..n_tel-1 for use 0. Positions are the configured (base) positions.
@@ -322,17 +331,31 @@ def c8_telescopes(config: Mapping[str, Any], z_m: float | Iterable[float]) -> tu
     return tuple(tels)
 
 
-def c8_light_batches(path: str | Path, batch_size: int = 100_000) -> Iterator[dict[str, np.ndarray]]:
+def c8_light_batches(
+    path: str | Path, batch_size: int = 100_000
+) -> Iterator[dict[str, np.ndarray]]:
     """Stream light.parquet in record batches as dicts of numpy arrays (no full load)."""
     import pyarrow.parquet as pq
 
-    cols = ["shower", "obsId", "hitX", "hitY", "dirX", "dirY", "emissionAlt", "time", "weight"]
+    cols = [
+        "shower",
+        "obsId",
+        "hitX",
+        "hitY",
+        "dirX",
+        "dirY",
+        "emissionAlt",
+        "time",
+        "weight",
+    ]
     pf = pq.ParquetFile(str(path))
     for batch in pf.iter_batches(batch_size=batch_size, columns=cols):
         yield {name: batch.column(name).to_numpy(zero_copy_only=False) for name in cols}
 
 
-def c8_offsets_table(path: str | Path) -> dict[int, dict[int, tuple[float, float, float]]]:
+def c8_offsets_table(
+    path: str | Path,
+) -> dict[int, dict[int, tuple[float, float, float]]]:
     """array_offsets.parquet -> {shower: {useId: (xOffset, yOffset, areaWeight)}}."""
     import pyarrow.parquet as pq
 
@@ -363,7 +386,9 @@ def iter_c8_showers(
     seen: set[int] = set()
 
     def flush(shower: int) -> ShowerLight:
-        return _c8_shower(shower, parts, offsets.get(shower, {}), telescopes, n_use, n_tel)
+        return _c8_shower(
+            shower, parts, offsets.get(shower, {}), telescopes, n_use, n_tel
+        )
 
     for batch in batches:
         shower = np.asarray(batch["shower"]).astype(np.int64)
@@ -380,7 +405,9 @@ def iter_c8_showers(
                     yield flush(current)
                     parts = []
                 if s in seen:
-                    raise ValueError(f"light.parquet rows of shower {s} are not contiguous")
+                    raise ValueError(
+                        f"light.parquet rows of shower {s} are not contiguous"
+                    )
                 seen.add(s)
                 current = s
                 parts = []
@@ -400,7 +427,9 @@ def _c8_shower(
     reuses = []
     for use in range(n_use):
         ox, oy, aw = shower_offsets.get(use, (0.0, 0.0, float("nan")))
-        reuses.append(ReuseLight(reuse_id=use, offset_x_m=ox, offset_y_m=oy, area_weight=aw))
+        reuses.append(
+            ReuseLight(reuse_id=use, offset_x_m=ox, offset_y_m=oy, area_weight=aw)
+        )
     if parts:
         cat = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
         obs = cat["obsId"].astype(np.int64)
@@ -414,8 +443,12 @@ def _c8_shower(
             hy = cat["hitY"][m].astype(np.float64)
             x_abs = np.empty_like(hx)
             y_abs = np.empty_like(hy)
-            for i in range(hx.size):  # coordinate mapping is per element (scalar function)
-                x_abs[i], y_abs[i] = c8_to_validation_xy(tel.x_m + ox + hx[i], tel.y_m + oy + hy[i])
+            for i in range(
+                hx.size
+            ):  # coordinate mapping is per element (scalar function)
+                x_abs[i], y_abs[i] = c8_to_validation_xy(
+                    tel.x_m + ox + hx[i], tel.y_m + oy + hy[i]
+                )
             reuse.bunches[tel_index] = Bunches(
                 x_m=x_abs,
                 y_m=y_abs,
@@ -444,7 +477,9 @@ class C8Run:
         self.offsets_path = self.dir / "array_offsets.parquet"
 
     def iter_showers(self, batch_size: int = 100_000) -> Iterator[ShowerLight]:
-        offsets = c8_offsets_table(self.offsets_path) if self.offsets_path.exists() else {}
+        offsets = (
+            c8_offsets_table(self.offsets_path) if self.offsets_path.exists() else {}
+        )
         yield from iter_c8_showers(
             c8_light_batches(self.dir / "light.parquet", batch_size),
             offsets,

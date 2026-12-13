@@ -25,7 +25,9 @@ C7_CARD_NAME = "corsika7.inp"
 C7_IACT_NAME = "telescope.iact"
 C7_ATMOFILE_LEGACY = "atmprof1.dat"  # copied from C8VAL_WORKSPACE (also in the image at /opt/corsika7/bin)
 C7_ATMOFILE_SITE = "atmosphere.dat"
-C7_ATMOSPHERE_WORKSPACE = "corsika7/bernlohr/atmprof1.dat"  # relative to C8VAL_WORKSPACE
+C7_ATMOSPHERE_WORKSPACE = (
+    "corsika7/bernlohr/atmprof1.dat"  # relative to C8VAL_WORKSPACE
+)
 
 C8_BINARY = "/opt/corsika8/bin/c8_air_shower"
 C8_DATA_DIR = "/opt/corsika8/share/corsika/data"
@@ -35,8 +37,12 @@ C8_OUT_NAME = "out"  # -f output directory, relative to the block directory
 C8_ATMOSPHERE_SITE = "atmosphere.dat"
 
 # ---- physics constants and defaults -----------------------------------------------
-TOP_OF_ATMOSPHERE_M = 120_000.0  # C7 start without FIXHEI/FIXCHI and the IACT toffset reference
-C8_PRODUCTION_INJECTION_M = 120_000.0  # C8 default is 112.75 km; production uses C7's 120 km
+TOP_OF_ATMOSPHERE_M = (
+    120_000.0  # C7 start without FIXHEI/FIXCHI and the IACT toffset reference
+)
+C8_PRODUCTION_INJECTION_M = (
+    120_000.0  # C8 default is 112.75 km; production uses C7's 120 km
+)
 C_M_PER_NS = 0.299792458
 C8_FIXED_B_UT = (50.0, 0.0)  # C8 build: uniform 50 uT along +x (no CLI option)
 
@@ -48,26 +54,83 @@ PRIMARIES = {  # name: (C7 PRMPAR, PDG)
     "mu+": (5, -13),
     "proton": (14, 2212),
 }
-C8_HADRON_MODELS = ("SIBYLL-2.3d", "QGSJet-II.04", "QGSJet-III", "EPOS-LHC", "EPOS-LHC-R", "Pythia8")
+C8_HADRON_MODELS = (
+    "SIBYLL-2.3d",
+    "QGSJet-II.04",
+    "QGSJet-III",
+    "EPOS-LHC",
+    "EPOS-LHC-R",
+    "Pythia8",
+)
 PROTON_HADRONIC = {"model": "EPOS-LHC-R", "transition_gev": 79.4328}
-LEGACY_TELESCOPES = {"x_m": [0, 50, 100, 150, 200, 300, -100], "y_m": 0.0, "z_m": 12.5, "radius_m": 12.5}
+LEGACY_TELESCOPES = {
+    "x_m": [0, 50, 100, 150, 200, 300, -100],
+    "y_m": 0.0,
+    "z_m": 12.5,
+    "radius_m": 12.5,
+}
 LEGACY_CUTS_GEV = {"hadron": 0.3, "muon": 0.1, "em": 0.02, "gamma": 0.02}
 LEGACY_CHER = {"wavelength_nm": [240.0, 1000.0], "bunch": 5, "refraction": True}
 LEGACY_OBS_LEVEL_M = 2156.0
 
 CASE_KEYS = {
     # common keys (design.md, "Case schema"); ignored here except id
-    "id", "name", "stage", "kind", "description", "requires", "gates", "record", "analysis", "timeout",
-    "commands", "_path",
+    "id",
+    "name",
+    "stage",
+    "kind",
+    "description",
+    "requires",
+    "gates",
+    "record",
+    "analysis",
+    "timeout",
+    "commands",
+    "_path",
     # shower keys
-    "inputs", "primary", "energy_gev", "zenith_deg", "azimuth_deg", "start", "showers", "block_size",
-    "telescopes", "reuse", "overrides", "cuts_gev", "cherenkov", "magnetic_field_ut",
-    "observation_level_m", "max_bunches", "impact_correction", "hadronic",
+    "inputs",
+    "primary",
+    "energy_gev",
+    "zenith_deg",
+    "azimuth_deg",
+    "start",
+    "showers",
+    "block_size",
+    "telescopes",
+    "reuse",
+    "overrides",
+    "cuts_gev",
+    "cherenkov",
+    "magnetic_field_ut",
+    "observation_level_m",
+    "max_bunches",
+    "impact_correction",
+    "hadronic",
 }
 OVERRIDE_KEYS = {
-    "c7": {"ecuts", "cwavlg", "cersiz", "cscat", "max_bunches", "hilow", "impact_correction", "magnet"},
-    "c8": {"max_deflection_angle", "emcut", "hadcut", "mucut", "cher_wlmin", "cher_wlmax",
-           "cher_bunch", "cher_refraction", "cher_max_bunches", "hadron_model", "transition_gev"},
+    "c7": {
+        "ecuts",
+        "cwavlg",
+        "cersiz",
+        "cscat",
+        "max_bunches",
+        "hilow",
+        "impact_correction",
+        "magnet",
+    },
+    "c8": {
+        "max_deflection_angle",
+        "emcut",
+        "hadcut",
+        "mucut",
+        "cher_wlmin",
+        "cher_wlmax",
+        "cher_bunch",
+        "cher_refraction",
+        "cher_max_bunches",
+        "hadron_model",
+        "transition_gev",
+    },
 }
 
 
@@ -137,10 +200,12 @@ def find_case(arg: str, cases_root: Path) -> Path:
         try:
             if json.loads(f.read_text()).get("id") == arg:
                 matches.append(f)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
     if len(matches) != 1:
-        raise ConfigError(f"case {arg!r}: {len(matches)} files with this id under {cases_root}")
+        raise ConfigError(
+            f"case {arg!r}: {len(matches)} files with this id under {cases_root}"
+        )
     return matches[0]
 
 
@@ -169,7 +234,9 @@ def validate_case(case: dict) -> None:
     mode = inputs.get("mode", "legacy")
     if mode == "legacy":
         if "site" in inputs or "model_version" in inputs:
-            raise UnmatchedConfig("inputs.site/model_version given with inputs.mode legacy")
+            raise UnmatchedConfig(
+                "inputs.site/model_version given with inputs.mode legacy"
+            )
     elif mode == "site":
         if "site" not in inputs or "model_version" not in inputs:
             raise ConfigError("inputs.mode site needs site and model_version")
@@ -189,7 +256,11 @@ def validate_case(case: dict) -> None:
             raise ConfigError("production start takes no parameters")
     else:
         raise ConfigError(f"start.mode {smode!r} unknown")
-    _check_keys("telescopes", case.get("telescopes", LEGACY_TELESCOPES), {"x_m", "y_m", "z_m", "radius_m"})
+    _check_keys(
+        "telescopes",
+        case.get("telescopes", LEGACY_TELESCOPES),
+        {"x_m", "y_m", "z_m", "radius_m"},
+    )
     _check_keys("reuse", case.get("reuse", {"n": 1, "radius_m": 0}), {"n", "radius_m"})
     _check_keys("cuts_gev", case.get("cuts_gev", LEGACY_CUTS_GEV), set(LEGACY_CUTS_GEV))
     _check_keys("cherenkov", case.get("cherenkov", LEGACY_CHER), set(LEGACY_CHER))
@@ -204,15 +275,28 @@ def validate_case(case: dict) -> None:
 def _resolved_params(case: dict, resolved: dict | None) -> dict:
     """Atmosphere and observation level, from resolved-inputs.json in site mode."""
     if case.get("inputs", {}).get("mode", "legacy") == "legacy":
-        return {"mode": "legacy", "obs_m": float(case.get("observation_level_m", LEGACY_OBS_LEVEL_M))}
+        return {
+            "mode": "legacy",
+            "obs_m": float(case.get("observation_level_m", LEGACY_OBS_LEVEL_M)),
+        }
     if resolved is None:
-        raise ConfigError("inputs.mode site needs resolved-inputs.json (run c8val inputs)")
+        raise ConfigError(
+            "inputs.mode site needs resolved-inputs.json (run c8val inputs)"
+        )
     if "atmosphere" not in resolved or "observation_level_m" not in resolved:
-        raise ConfigError("resolved-inputs.json needs atmosphere and observation_level_m")
-    if "magnetic_field_ut" in resolved and tuple(resolved["magnetic_field_ut"]) != C8_FIXED_B_UT:
+        raise ConfigError(
+            "resolved-inputs.json needs atmosphere and observation_level_m"
+        )
+    if (
+        "magnetic_field_ut" in resolved
+        and tuple(resolved["magnetic_field_ut"]) != C8_FIXED_B_UT
+    ):
         raise UnmatchedConfig("site magnetic field differs from the fixed C8 field")
-    return {"mode": "site", "obs_m": float(resolved["observation_level_m"]),
-            "atmosphere_path": resolved["atmosphere"]}
+    return {
+        "mode": "site",
+        "obs_m": float(resolved["observation_level_m"]),
+        "atmosphere_path": resolved["atmosphere"],
+    }
 
 
 def _base(case: dict, block: int, code_family: str, resolved: dict | None) -> dict:
@@ -231,29 +315,48 @@ def _base(case: dict, block: int, code_family: str, resolved: dict | None) -> di
     hadronic = dict(PROTON_HADRONIC) if case["primary"] == "proton" else {}
     hadronic.update(case.get("hadronic", {}))
     if "model" in hadronic and hadronic["model"] not in C8_HADRON_MODELS:
-        raise UnmatchedConfig(f"hadronic model {hadronic['model']!r} not available in C8")
+        raise UnmatchedConfig(
+            f"hadronic model {hadronic['model']!r} not available in C8"
+        )
     res = _resolved_params(case, resolved)
     b_ut = tuple(float(v) for v in case.get("magnetic_field_ut", C8_FIXED_B_UT))
     if res["mode"] == "legacy" and b_ut != C8_FIXED_B_UT:
-        raise UnmatchedConfig(f"magnetic field {b_ut} uT: C8 has only the fixed 50 uT along +x")
+        raise UnmatchedConfig(
+            f"magnetic field {b_ut} uT: C8 has only the fixed 50 uT along +x"
+        )
     imp = case.get("impact_correction", "on" if smode == "production" else "off")
     if imp not in ("on", "off"):
         raise ConfigError("impact_correction must be on or off")
     return {
-        "case_id": case["id"], "block": block, "block_size": int(case["block_size"]),
+        "case_id": case["id"],
+        "block": block,
+        "block_size": int(case["block_size"]),
         "seed": block_seed(case["id"], code_family, block),
-        "primary_c7": prim_c7, "pdg": pdg,
-        "energy": float(case["energy_gev"]), "zenith": float(case["zenith_deg"]),
+        "primary_c7": prim_c7,
+        "pdg": pdg,
+        "energy": float(case["energy_gev"]),
+        "zenith": float(case["zenith_deg"]),
         "azimuth": float(case.get("azimuth_deg", 0.0)),
-        "smode": smode, "start": start,
-        "obs_m": res["obs_m"], "res": res, "b_ut": b_ut,
-        "xs": xs, "ys": [float(v) for v in ys], "tel_z": float(tel["z_m"]), "tel_r": float(tel["radius_m"]),
+        "smode": smode,
+        "start": start,
+        "obs_m": res["obs_m"],
+        "res": res,
+        "b_ut": b_ut,
+        "xs": xs,
+        "ys": [float(v) for v in ys],
+        "tel_z": float(tel["z_m"]),
+        "tel_r": float(tel["radius_m"]),
         "cuts": {k: float(v) for k, v in cuts.items()},
-        "cher": {"wl": [float(v) for v in cher["wavelength_nm"]], "bunch": float(cher["bunch"]),
-                 "refraction": bool(cher["refraction"])},
-        "reuse_n": int(reuse["n"]), "reuse_r": float(reuse["radius_m"]),
+        "cher": {
+            "wl": [float(v) for v in cher["wavelength_nm"]],
+            "bunch": float(cher["bunch"]),
+            "refraction": bool(cher["refraction"]),
+        },
+        "reuse_n": int(reuse["n"]),
+        "reuse_r": float(reuse["radius_m"]),
         "max_bunches": case.get("max_bunches"),
-        "impact": imp, "hadronic": hadronic,
+        "impact": imp,
+        "hadronic": hadronic,
     }
 
 
@@ -268,9 +371,13 @@ def _time_shift_ns(p: dict) -> float:
 def _check_match(p: dict) -> None:
     """Refuse settings that the C8 build cannot express."""
     if p["cuts"]["gamma"] != p["cuts"]["em"]:
-        raise UnmatchedConfig("C8 has one em cut for e+-/gamma: cuts_gev.gamma must equal cuts_gev.em")
+        raise UnmatchedConfig(
+            "C8 has one em cut for e+-/gamma: cuts_gev.gamma must equal cuts_gev.em"
+        )
     if not p["cher"]["refraction"]:
-        raise UnmatchedConfig("C7 card always uses refraction: cherenkov.refraction must be true")
+        raise UnmatchedConfig(
+            "C7 card always uses refraction: cherenkov.refraction must be true"
+        )
     if p["smode"] == "fixed_depth" and p["start"].get("height_m") is None:
         raise UnmatchedConfig("fixed_depth needs height_m for the C8 injection point")
 
@@ -286,38 +393,67 @@ def _overrides(case: dict, code: str, params: dict, record: list[dict]) -> dict:
 # ---- C7 -----------------------------------------------------------------------------
 def _c7_params(p: dict, overrides: dict, record: list[dict]) -> dict:
     c7 = {
-        "ecuts": [p["cuts"]["hadron"], p["cuts"]["muon"], p["cuts"]["em"], p["cuts"]["gamma"]],
-        "cwavlg": p["cher"]["wl"], "cersiz": p["cher"]["bunch"],
+        "ecuts": [
+            p["cuts"]["hadron"],
+            p["cuts"]["muon"],
+            p["cuts"]["em"],
+            p["cuts"]["gamma"],
+        ],
+        "cwavlg": p["cher"]["wl"],
+        "cersiz": p["cher"]["bunch"],
         "cscat": [p["reuse_n"], p["reuse_r"]],
-        "max_bunches": p["max_bunches"], "hilow": p["hadronic"].get("transition_gev"),
-        "impact_correction": p["impact"], "magnet": list(p["b_ut"]),
+        "max_bunches": p["max_bunches"],
+        "hilow": p["hadronic"].get("transition_gev"),
+        "impact_correction": p["impact"],
+        "magnet": list(p["b_ut"]),
     }
     return _overrides({"overrides": overrides}, "c7", c7, record)
 
 
 def render_c7_card(p: dict, c7: dict, *, atmofile: str) -> str:
-    lines = ["RUNNR 1", "EVTNR 1", f"NSHOW {p['block_size']}", f"PRMPAR {p['primary_c7']}"]
+    lines = [
+        "RUNNR 1",
+        "EVTNR 1",
+        f"NSHOW {p['block_size']}",
+        f"PRMPAR {p['primary_c7']}",
+    ]
     if c7["hilow"] is not None:
         lines.append(f"HILOW {_f90(c7['hilow'])}")
     e, z, az = _plain(p["energy"]), _plain(p["zenith"]), _f90(p["azimuth"])
-    lines += ["ESLOPE -2.0", f"ERANGE {e} {e}", f"THETAP {z} {z}", f"PHIP {az} {az}",
-              "VIEWCONE 0. 0."]
+    lines += [
+        "ESLOPE -2.0",
+        f"ERANGE {e} {e}",
+        f"THETAP {z} {z}",
+        f"PHIP {az} {az}",
+        "VIEWCONE 0. 0.",
+    ]
     lines += c7_seed_lines(p["seed"])
-    lines += [f"OBSLEV {_f90(p['obs_m'] * 100)}", "ATMOSPHERE 99 Y", f"IACT ATMOFILE {atmofile}"]
+    lines += [
+        f"OBSLEV {_f90(p['obs_m'] * 100)}",
+        "ATMOSPHERE 99 Y",
+        f"IACT ATMOFILE {atmofile}",
+    ]
     if c7["impact_correction"] == "off":
         lines.append("IACT impact_correction off")
     lines.append(f"MAGNET {c7['magnet'][0]:.1f} {c7['magnet'][1]:.1f}")
-    lines += ["ARRANG 0.", "ECUTS " + " ".join(_f90(v) for v in c7["ecuts"]),
-              f"CERSIZ {_f90(c7['cersiz'])}", "CWAVLG " + " ".join(_f90(v) for v in c7["cwavlg"]),
-              "CERFIL 0", f"CSCAT {int(c7['cscat'][0])} {_f90(c7['cscat'][1] * 100)} 0."]
+    lines += [
+        "ARRANG 0.",
+        "ECUTS " + " ".join(_f90(v) for v in c7["ecuts"]),
+        f"CERSIZ {_f90(c7['cersiz'])}",
+        "CWAVLG " + " ".join(_f90(v) for v in c7["cwavlg"]),
+        "CERFIL 0",
+        f"CSCAT {int(c7['cscat'][0])} {_f90(c7['cscat'][1] * 100)} 0.",
+    ]
     if c7["max_bunches"] is not None:
         lines.append(f"IACT MAX_BUNCHES {int(c7['max_bunches'])}")
     for x, y in zip(p["xs"], p["ys"]):
-        lines.append(f"TELESCOPE {x*100:.1f} {y*100:.1f} {p['tel_z']*100:.1f} {p['tel_r']*100:.1f}")
+        lines.append(
+            f"TELESCOPE {x * 100:.1f} {y * 100:.1f} {p['tel_z'] * 100:.1f} {p['tel_r'] * 100:.1f}"
+        )
     lines += ["LONGI T 10. F T", "MAXPRT 0"]
     smode = p["smode"]
     if smode == "fixed_height":
-        lines.append(f"FIXHEI {p['start']['height_m']*100:.1f} 0")
+        lines.append(f"FIXHEI {p['start']['height_m'] * 100:.1f} 0")
     elif smode == "fixed_depth":
         lines.append(f"FIXCHI {_trim(p['start']['depth_gcm2'])}")
     lines += ["TSTART T", "MUADDI F", "MUMULT T", "ECTMAP 1.e6"]
@@ -348,11 +484,17 @@ def _trim(x: float) -> str:
 # ---- C8 -----------------------------------------------------------------------------
 def _c8_params(p: dict, overrides: dict, record: list[dict]) -> dict:
     c8 = {
-        "max_deflection_angle": None, "emcut": p["cuts"]["em"], "hadcut": p["cuts"]["hadron"],
-        "mucut": p["cuts"]["muon"], "cher_wlmin": p["cher"]["wl"][0], "cher_wlmax": p["cher"]["wl"][1],
-        "cher_bunch": p["cher"]["bunch"], "cher_refraction": p["cher"]["refraction"],
+        "max_deflection_angle": None,
+        "emcut": p["cuts"]["em"],
+        "hadcut": p["cuts"]["hadron"],
+        "mucut": p["cuts"]["muon"],
+        "cher_wlmin": p["cher"]["wl"][0],
+        "cher_wlmax": p["cher"]["wl"][1],
+        "cher_bunch": p["cher"]["bunch"],
+        "cher_refraction": p["cher"]["refraction"],
         "cher_max_bunches": p["max_bunches"],
-        "hadron_model": p["hadronic"].get("model"), "transition_gev": p["hadronic"].get("transition_gev"),
+        "hadron_model": p["hadronic"].get("model"),
+        "transition_gev": p["hadronic"].get("transition_gev"),
     }
     return _overrides({"overrides": overrides}, "c8", c8, record)
 
@@ -363,26 +505,64 @@ def render_c8_argv(p: dict, c8: dict, *, atmosphere_arg: str) -> list[str]:
         a += ["-M", str(c8["hadron_model"])]
     if c8["transition_gev"] is not None:
         a += ["-T", _plain(c8["transition_gev"])]
-    a += ["-z", _plain(p["zenith"]), "-a", _plain(p["azimuth"]), "-s", str(p["seed"]),
-          "-N", str(p["block_size"]), "--atmosphere", atmosphere_arg,
-          "--observation-level", _plain(p["obs_m"])]
+    a += [
+        "-z",
+        _plain(p["zenith"]),
+        "-a",
+        _plain(p["azimuth"]),
+        "-s",
+        str(p["seed"]),
+        "-N",
+        str(p["block_size"]),
+        "--atmosphere",
+        atmosphere_arg,
+        "--observation-level",
+        _plain(p["obs_m"]),
+    ]
     if p["smode"] == "fixed_height":
-        a += ["--injection-height", _plain(p["start"]["height_m"]), "--force-interaction"]
+        a += [
+            "--injection-height",
+            _plain(p["start"]["height_m"]),
+            "--force-interaction",
+        ]
     elif p["smode"] == "fixed_depth":
         a += ["--injection-height", _plain(p["start"]["height_m"])]
     else:
         a += ["--injection-height", _plain(C8_PRODUCTION_INJECTION_M)]
-    a += ["--emcut", _plain(c8["emcut"]), "--mucut", _plain(c8["mucut"]), "--hadcut", _plain(c8["hadcut"])]
+    a += [
+        "--emcut",
+        _plain(c8["emcut"]),
+        "--mucut",
+        _plain(c8["mucut"]),
+        "--hadcut",
+        _plain(c8["hadcut"]),
+    ]
     if c8["max_deflection_angle"] is not None:
         a += ["--max-deflection-angle", _plain(c8["max_deflection_angle"])]
-    a += ["--cher-obs-radius", _plain(p["tel_r"]), "--cher-obs-z", _plain(p["tel_z"]),
-          "--cher-obs-x", *[_plain(x) for x in p["xs"]]]
+    a += [
+        "--cher-obs-radius",
+        _plain(p["tel_r"]),
+        "--cher-obs-z",
+        _plain(p["tel_z"]),
+        "--cher-obs-x",
+        *[_plain(x) for x in p["xs"]],
+    ]
     if any(y != 0 for y in p["ys"]):
         a += ["--cher-obs-y", *[_plain(y) for y in p["ys"]]]
-    a += ["--cher-wlmin", _plain(c8["cher_wlmin"]), "--cher-wlmax", _plain(c8["cher_wlmax"]),
-          "--cher-bunch", _plain(c8["cher_bunch"]),
-          "--cher-refraction", "true" if c8["cher_refraction"] else "false",
-          "--cher-scatter-n", str(p["reuse_n"]), "--cher-scatter-x", _plain(p["reuse_r"])]
+    a += [
+        "--cher-wlmin",
+        _plain(c8["cher_wlmin"]),
+        "--cher-wlmax",
+        _plain(c8["cher_wlmax"]),
+        "--cher-bunch",
+        _plain(c8["cher_bunch"]),
+        "--cher-refraction",
+        "true" if c8["cher_refraction"] else "false",
+        "--cher-scatter-n",
+        str(p["reuse_n"]),
+        "--cher-scatter-x",
+        _plain(p["reuse_r"]),
+    ]
     if c8["cher_max_bunches"] is not None:
         a += ["--cher-max-bunches", str(int(c8["cher_max_bunches"]))]
     a += ["-f", C8_OUT_NAME]
@@ -390,7 +570,9 @@ def render_c8_argv(p: dict, c8: dict, *, atmosphere_arg: str) -> list[str]:
 
 
 # ---- block assembly -----------------------------------------------------------------
-def build_block(case: dict, code: str, block: int, *, resolved: dict | None = None) -> BlockInputs:
+def build_block(
+    case: dict, code: str, block: int, *, resolved: dict | None = None
+) -> BlockInputs:
     """Inputs (C7 card or C8 argv) of one seed block; ``code`` is c7, c7-generic, c7-opt or c8."""
     family = "c8" if code == "c8" else "c7" if code.startswith("c7") else None
     if family is None:
@@ -408,16 +590,25 @@ def build_block(case: dict, code: str, block: int, *, resolved: dict | None = No
         atm_source, atm_name = p["res"]["atmosphere_path"], C7_ATMOFILE_SITE
         atm_c8 = C8_ATMOSPHERE_SITE
     else:
-        atm_source, atm_name = None, C7_ATMOFILE_LEGACY  # host file resolved by the caller
+        atm_source, atm_name = (
+            None,
+            C7_ATMOFILE_LEGACY,
+        )  # host file resolved by the caller
         atm_c8 = C8_ATMOSPHERE_IMAGE
     out = BlockInputs(
-        family=family, case_id=case["id"], block=block, seed=p["seed"],
+        family=family,
+        case_id=case["id"],
+        block=block,
+        seed=p["seed"],
         shower_ids=shower_ids(block, p["block_size"]),
         binary=C7_BINARY if family == "c7" else C8_BINARY,
-        start_mode=p["smode"], resolved_needed=p["res"]["mode"] == "site",
+        start_mode=p["smode"],
+        resolved_needed=p["res"]["mode"] == "site",
         atmosphere_mode=p["res"]["mode"],
         atmosphere_source=atm_source,
-        atmosphere_name=atm_name if family == "c7" else (C8_ATMOSPHERE_SITE if p["res"]["mode"] == "site" else None),
+        atmosphere_name=atm_name
+        if family == "c7"
+        else (C8_ATMOSPHERE_SITE if p["res"]["mode"] == "site" else None),
         time_shift_ns=_time_shift_ns(p) if family == "c7" else 0.0,
     )
     if family == "c7":
@@ -435,17 +626,31 @@ def build_block(case: dict, code: str, block: int, *, resolved: dict | None = No
 
 # ---- CLI ----------------------------------------------------------------------------
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="c8val cards", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(
+        prog="c8val cards", description=__doc__.splitlines()[0]
+    )
     ap.add_argument("--case", required=True, help="case file or case id")
     ap.add_argument("--code", required=True, choices=["c7", "c8"])
     ap.add_argument("--block", required=True, type=int)
-    ap.add_argument("--cases-root", default=None, help="directory searched for case ids")
-    ap.add_argument("--resolved-inputs", default=None, help="resolved-inputs.json (site mode)")
+    ap.add_argument(
+        "--cases-root", default=None, help="directory searched for case ids"
+    )
+    ap.add_argument(
+        "--resolved-inputs", default=None, help="resolved-inputs.json (site mode)"
+    )
     args = ap.parse_args(argv)
-    root = Path(args.cases_root) if args.cases_root else Path(__file__).resolve().parents[2] / "cases"
+    root = (
+        Path(args.cases_root)
+        if args.cases_root
+        else Path(__file__).resolve().parents[2] / "cases"
+    )
     try:
         case = load_case(find_case(args.case, root))
-        resolved = json.loads(Path(args.resolved_inputs).read_text()) if args.resolved_inputs else None
+        resolved = (
+            json.loads(Path(args.resolved_inputs).read_text())
+            if args.resolved_inputs
+            else None
+        )
         block = build_block(case, args.code, args.block, resolved=resolved)
     except UnmatchedConfig as e:
         print(f"BLOCKED: {e}", file=sys.stderr)
