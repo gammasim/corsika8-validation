@@ -1,0 +1,57 @@
+---
+default_language_version:
+  python: python3.14
+
+repos:
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v6.0.0
+  hooks:
+  - id: check-yaml
+  - id: check-json
+  - id: end-of-file-fixer
+  - id: trailing-whitespace
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  rev: v0.17.6
+  hooks:
+  - id: ruff-check
+    args: [--fix]
+  - id: ruff-format
+# Github action
+- repo: https://github.com/rhysd/actionlint
+  rev: v1.7.12
+  hooks:
+  - id: actionlint
+# https://pyproject-fmt.readthedocs.io/en/latest/
+- repo: https://github.com/tox-dev/pyproject-fmt
+  rev: "v2.31.4"
+  hooks:
+  - id: pyproject-fmt
+    args: ["--max-supported-python", "3.15"]
+# codespell
+- repo: https://github.com/codespell-project/codespell
+  rev: v2.4.3
+  hooks:
+  - id: codespell
+# markdownlint
+- repo: https://github.com/igorshubovych/markdownlint-cli
+  rev: v0.50.1
+  hooks:
+  - id: markdownlint
+    language_version: "22.23.1"
+    args: ["--disable", "MD041"]
+# yamllint
+- repo: https://github.com/adrienverge/yamllint.git
+  rev: v1.38.0
+  hooks:
+  - id: yamllint
+    args:
+      [
+        "--strict",
+        "-d",
+        '{extends: default, rules: {line-length: {max: 300}, indentation: {spaces: 2, indent-sequences: consistent}, truthy: {allowed-values: ["true", "false", "on", "off"]}}}'
+      ]
+# shellcheck
+- repo: https://github.com/shellcheck-py/shellcheck-py
+  rev: v0.11.0.1-1
+  hooks:
+  - id: shellcheck

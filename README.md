@@ -40,3 +40,10 @@ A suite takes the worst case status in the order FAIL > ERROR > BLOCKED > INCONC
 ## Results
 
 `<results-dir>/summary.json` lists the cases and their statuses. Each case writes `<case_id>/result.json`, `<case_id>/metrics.json` (written by the case commands) and `<case_id>/logs/<command>.log`. The report lists unresolved cases first.
+
+## Changelog
+
+For each pull request, add a release note in `docs/changes/` named
+`<PR number>.<feature|bugfix|maintenance>.md`. Additional fragments can use
+a numeric suffix, such as `123.feature.1.md`. Use `towncrier build --draft --version VERSION`
+to preview release notes and `towncrier build --version VERSION` to prepare a release.
