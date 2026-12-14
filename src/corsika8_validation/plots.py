@@ -1,6 +1,8 @@
 """Plots of case metrics and light-pool tables: ``c8val plot``.
 
 CLI: ``c8val plot --case CASE --metrics METRICS... [--lightpool PARQUET...] --out DIR``
+or ``c8val plot --case CASE --overlay LABEL=METRICS... --out DIR`` for one overlay figure of
+several runs (C8/C7 density and time-rms ratios against shower-plane r).
 (also ``python -m corsika8_validation.plots ...``).
 
 Each figure is a PNG plus a Parquet file with the plotted series (long format: panel, series,
@@ -450,6 +452,81 @@ def azimuth_plots(metrics, case, out: Path) -> list[Path]:
     return made
 
 
+# ---- overlay of several runs ------------------------------------------------------------
+OVERLAY_PANELS = [
+    ("lp_density_ratio", "C8 / C7 density"),
+    ("lp_t_rms_ratio", "C8 / C7 time rms"),
+]
+OVERLAY_COLORS = ["#0b0b0b", "#0d366b", "#3987e5", "#86b6ef", "#e34948", "#b07d00"]
+
+
+def overlay_plots(
+    curves: list[tuple[str, list[dict[str, Any]]]],
+    case: dict[str, Any],
+    out: Path,
+    stem: str = "deflection-overlay",
+    title: str = "",
+) -> list[Path]:
+    """Radial C8/C7 ratios of several runs in one figure (one panel per metric).
+
+    ``curves`` holds (label, metrics) per run. The first run is the reference and is drawn
+    dashed. Each line has its 95 % bootstrap band; the tolerance band of the gates of ``case``
+    (the reference case) is shaded. Writes ``<stem>.png`` and ``<stem>.parquet``.
+    """
+    plt, _, _ = _pyplot()
+    out.mkdir(parents=True, exist_ok=True)
+    fig, axes = plt.subplots(
+        len(OVERLAY_PANELS), 1, figsize=(6.4, 4.8), sharex=True, squeeze=False
+    )
+    axes = axes[:, 0]
+    rows: list[dict[str, Any]] = []
+    for ax, (metric, label) in zip(axes, OVERLAY_PANELS):
+        xmax = 0.0
+        for i, (name, metrics) in enumerate(curves):
+            series = radial_series(metrics, metric)
+            if not series:
+                continue
+            bins = _bins_of(series)
+            xmax = max(xmax, max(b for _, b in bins))
+            x = np.array([(a + b) / 2 for a, b in bins])
+            xl = np.array([a for a, _ in bins])
+            xh = np.array([b for _, b in bins])
+            v, lo, hi = _arrays(series)
+            color = OVERLAY_COLORS[i % len(OVERLAY_COLORS)]
+            ax.fill_between(x, lo, hi, color=color, alpha=0.12, linewidth=0)
+            ax.plot(
+                x,
+                v,
+                "--o" if i == 0 else "-o",
+                color=color,
+                ms=3,
+                lw=1.2,
+                label=name,
+            )
+            rows += _series_rows(stem, metric, name, xl, xh, v, lo, hi)
+        if xmax > 0:
+            for x0, x1, tlo, thi in gate_spans(case, metric, xmax):
+                ax.fill_between(
+                    [x0, x1], tlo, thi, color=TOL_COLOR, alpha=0.22, linewidth=0
+                )
+        ax.axhline(1.0, color=MUTED, lw=0.8)
+        ax.set_ylabel(label)
+    axes[0].legend(frameon=False, fontsize=8, ncol=2)
+    axes[0].set_title(
+        title or f"{case['id']}: C8/C7 ratios against the deflection cap",
+        loc="left",
+        fontsize=10,
+        color=TEXT,
+    )
+    axes[-1].set_xlabel("shower-plane distance r [m]")
+    fig.tight_layout()
+    png = out / f"{stem}.png"
+    fig.savefig(png, dpi=150)
+    plt.close(fig)
+    write_series(out / f"{stem}.parquet", rows)
+    return [png, out / f"{stem}.parquet"]
+
+
 # ---- 2D maps ----------------------------------------------------------------------------
 def _position_maps(tables: dict[str, dict[str, np.ndarray]]):
     """Per ground position (gx, gy): mean density, photon-weighted mean time and angle per code."""
@@ -751,10 +828,20 @@ def make_plots(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="c8val plot", description=__doc__.splitlines()[0])
     ap.add_argument("--case", required=True, help="case file or case id")
-    ap.add_argument("--metrics", required=True, nargs="+", type=Path)
+    ap.add_argument("--metrics", nargs="+", type=Path, default=[])
     ap.add_argument("--lightpool", nargs="*", type=Path, default=[])
+    ap.add_argument(
+        "--overlay",
+        nargs="+",
+        default=[],
+        metavar="LABEL=METRICS",
+        help="runs for one overlay figure; the first is the reference (dashed)",
+    )
+    ap.add_argument("--overlay-stem", default="deflection-overlay")
     ap.add_argument("--out", required=True, type=Path)
     args = ap.parse_args(argv)
+    if not args.metrics and not args.overlay:
+        ap.error("give --metrics, --overlay or both")
     if Path(args.case).is_file():
         case = json.loads(Path(args.case).read_text())
     else:
@@ -762,8 +849,18 @@ def main(argv: list[str] | None = None) -> int:
 
         repo = Path(__file__).resolve().parents[2]
         case = json.loads(find_case(args.case, repo / "cases").read_text())
-    metrics = load_metrics(args.metrics)
-    made = make_plots(case, metrics, args.out, args.lightpool)
+    made: list[Path] = []
+    if args.metrics:
+        metrics = load_metrics(args.metrics)
+        made = make_plots(case, metrics, args.out, args.lightpool)
+    if args.overlay:
+        curves = []
+        for item in args.overlay:
+            label, sep, path = item.partition("=")
+            if not sep or not label or not path:
+                ap.error(f"--overlay needs LABEL=METRICS, got {item!r}")
+            curves.append((label, load_metrics([path])))
+        made += overlay_plots(curves, case, args.out, stem=args.overlay_stem)
     for p in made:
         print(p)
     return 0

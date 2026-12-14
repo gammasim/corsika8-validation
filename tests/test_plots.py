@@ -304,3 +304,44 @@ def test_load_lightpool_tables_and_main(tmp_path):
         and "shower-density-ratio.png" in names
     )
     assert "lp-time-distributions.png" not in names
+
+
+def test_overlay_plots_write_png_and_series(tmp_path):
+    """One figure, one line per run: series rows carry the run label and the bands."""
+    curves = [
+        ("ref", _metrics()),
+        ("defl0.05", [dict(r, value=r["value"] + 0.02) for r in _metrics()]),
+    ]
+    made = plots.overlay_plots(curves, CASE, tmp_path, stem="overlay-demo")
+    assert [p.name for p in made] == ["overlay-demo.png", "overlay-demo.parquet"]
+    assert made[0].stat().st_size > 0
+    table = pq.read_table(made[1]).to_pydict()
+    assert set(table["series"]) == {"ref", "defl0.05"}
+    assert set(table["panel"]) == {"lp_density_ratio", "lp_t_rms_ratio"}
+    ref = [
+        v
+        for v, s, p in zip(table["value"], table["series"], table["panel"])
+        if s == "ref" and p == "lp_density_ratio"
+    ]
+    assert ref == [1.02, 1.02, 1.02, 1.02]
+
+
+def test_overlay_cli_needs_pairs_and_writes_figure(tmp_path):
+    import pytest
+
+    cpath = tmp_path / "case.json"
+    cpath.write_text(json.dumps(CASE))
+    mpath = tmp_path / "metrics.json"
+    mpath.write_text(
+        json.dumps({"case_id": "lightpool.synthetic", "metrics": _metrics()})
+    )
+    out = tmp_path / "overlay"
+    with pytest.raises(SystemExit):
+        plots.main(["--case", str(cpath), "--overlay", "no-equals", "--out", str(out)])
+    with pytest.raises(SystemExit):
+        plots.main(["--case", str(cpath), "--out", str(out)])
+    rc = plots.main(
+        ["--case", str(cpath), "--overlay", f"ref={mpath}", "--out", str(out)]
+    )
+    assert rc == 0
+    assert (out / "deflection-overlay.png").exists()
