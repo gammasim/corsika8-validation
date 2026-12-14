@@ -715,3 +715,49 @@ def slant_spherical(
     r = np.sqrt(r0 * r0 + s * s + 2.0 * r0 * s * c)
     rho = rho_func(r - radius_m)
     return float(np.trapezoid(rho, s) * 100.0)
+
+
+# --------------------------------------------------------------------------- table density and overburden
+
+
+def table_density_c8(profile: AtmProfile, h_m) -> np.ndarray:
+    """Table density [g/cm^3] as C8 interpolates it (FlatInterpolatedMedium, AtmosphereTable.inl).
+
+    C8 builds a lookup table with log10(rho) linear in log10(R_E + h) between the table rows and
+    constant outside the table. Here: np.interp of the same quantities. Exact at the rows.
+    """
+    h = np.asarray(h_m, dtype=float)
+    rows_r = np.log10(EARTH_RADIUS_M + 1000.0 * profile.alt_km)
+    log_r = np.log10(EARTH_RADIUS_M + h)
+    return 10.0 ** np.interp(log_r, rows_r, np.log10(profile.rho))
+
+
+def table_grid_c8(profile: AtmProfile, step_m: float = 1.0):
+    """Overburden X(h) = integral of table_density_c8 from h to the top row [g/cm^2] on a grid.
+
+    Returns (z_m, rho_gcm3, x_gcm2) on z = 0 .. top with step step_m (trapezoid rule, as the C8
+    test driver integrates its own density). x is zero at the top row.
+    """
+    top_m = 1000.0 * float(profile.alt_km[-1])
+    z = np.arange(0.0, top_m + 0.5 * step_m, step_m)
+    rho = table_density_c8(profile, z)
+    x = np.zeros_like(z)
+    x[:-1] = np.cumsum((0.5 * (rho[1:] + rho[:-1]) * step_m * 100.0)[::-1])[::-1]
+    return z, rho, x
+
+
+def table_grid_spline(profile: AtmProfile, step_m: float = 1.0):
+    """As table_grid_c8, with the density from the natural spline of log(rho) through the rows.
+
+    This is the interpolation that reproduces the thickness column of the North and South tables
+    (see the table note); it is reported next to the C8 scheme, not used by C8.
+    """
+    alt_cm = 1.0e5 * profile.alt_km
+    log_rho = np.log(profile.rho)
+    coef = natural_spline(alt_cm, log_rho)
+    top_m = 1000.0 * float(profile.alt_km[-1])
+    z = np.arange(0.0, top_m + 0.5 * step_m, step_m)
+    rho = np.exp(spline_eval(alt_cm, log_rho, coef, 100.0 * z))
+    x = np.zeros_like(z)
+    x[:-1] = np.cumsum((0.5 * (rho[1:] + rho[:-1]) * step_m * 100.0)[::-1])[::-1]
+    return z, rho, x

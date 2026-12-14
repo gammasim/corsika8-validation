@@ -134,7 +134,8 @@ def _validate_shower(case: dict[str, Any], where: str) -> None:
         _number(start.get("height_m"), f"{where}.start.height_m")
     elif mode == "fixed_depth":
         _number(start.get("depth_gcm2"), f"{where}.start.depth_gcm2")
-        _number(start.get("height_m"), f"{where}.start.height_m")
+        if (case.get("inputs") or {}).get("mode", "legacy") == "legacy":
+            _number(start.get("height_m"), f"{where}.start.height_m")
 
     _dict(case["telescopes"], f"{where}.telescopes")
     _dict(case["reuse"], f"{where}.reuse")

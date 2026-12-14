@@ -30,6 +30,7 @@ LAZY = {
     "tracks": "tracks",
     "muon-rings": "muon_rings",
     "atmosphere": "atmosphere_compare",
+    "response": "response",
 }
 
 

@@ -252,3 +252,43 @@ def test_fit5_layer_functions_and_log_parser(tmp_path):
         293.67, abs=0.1
     )
     assert float(parsed.rho(np.array([0.0]))[0]) == pytest.approx(1.18087e-3, rel=1e-3)
+
+
+def test_table_density_c8_is_exact_for_a_power_law_in_radius():
+    """C8 (FlatInterpolatedMedium) interpolates log(rho) linearly in log(R_E + h). For
+    rho = rho_s (R/(R+h))^k this is exact between the rows, so the density and the overburden
+    integral have closed forms: X(h) = 100 rho_s R^k [(R+h)^(1-k) - (R+top)^(1-k)] / (k-1)."""
+    R = ar.EARTH_RADIUS_M
+    k = 6.0
+    rho_s = 1.2e-3
+    alt_km = np.arange(0.0, 40.0 + 1e-9, 5.0)
+    rho_rows = rho_s * (R / (R + 1000.0 * alt_km)) ** k
+    profile = ar.AtmProfile(
+        path="synthetic",
+        alt_km=alt_km,
+        rho=rho_rows,
+        thick=np.zeros_like(alt_km),
+        n1=np.full_like(alt_km, 2.9e-4),
+        ncols=4,
+        dropped_levels=0,
+    )
+    top = 40000.0
+    h = np.array([0.0, 1234.5, 7300.0, 19999.0, 33333.3])
+    rho_exact = rho_s * (R / (R + h)) ** k
+    # exact at the rows and between them (log-linear in log radius)
+    assert ar.table_density_c8(profile, 1000.0 * alt_km) == pytest.approx(
+        rho_rows, rel=1e-12
+    )
+    assert ar.table_density_c8(profile, h) == pytest.approx(rho_exact, rel=1e-12)
+    # overburden on the 1 m grid, trapezoid rule: closed form to 1e-7
+    z, _, x_grid = ar.table_grid_c8(profile)
+    assert z[-1] == pytest.approx(top)
+    assert x_grid[-1] == 0.0
+    x_exact = (
+        100.0
+        * rho_s
+        * R**k
+        * ((R + h) ** (1.0 - k) - (R + top) ** (1.0 - k))
+        / (k - 1.0)
+    )
+    assert np.interp(h, z, x_grid) == pytest.approx(x_exact, rel=1e-7)

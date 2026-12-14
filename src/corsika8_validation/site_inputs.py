@@ -185,6 +185,111 @@ def table_height_m(depth_gcm2, altitude_km, thickness_gcm2):
     return 1000.0 * float(np.interp(depth_gcm2, thick[::-1], alt[::-1]))
 
 
+def read_profile_table(path):
+    """Altitude [km], density [g/cm3] and thickness [g/cm2] of an atmospheric profile table.
+
+    Accepts an ECSV table (a header line with column names) or a table without a header whose first
+    three columns are altitude, density and thickness (the converted tables written for CORSIKA).
+    ``#`` lines are comments.
+    """
+    header = None
+    rows = []
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            text = line.strip()
+            if not text or text.startswith("#"):
+                continue
+            fields = text.split()
+            try:
+                rows.append([float(v) for v in fields])
+            except ValueError:
+                if header is not None or rows:
+                    raise SiteInputError(f"non-numeric row in {path}: {text!r}")
+                header = fields
+    if not rows:
+        raise SiteInputError(f"no table in {path}")
+    array = np.asarray(rows, dtype=float)
+    if header is None:
+        cols = (0, 1, 2)
+    else:
+        try:
+            cols = tuple(
+                header.index(name) for name in ("altitude", "density", "thickness")
+            )
+        except ValueError as exc:
+            raise SiteInputError(
+                f"{path}: need altitude, density, thickness columns"
+            ) from exc
+    return array[:, cols[0]], array[:, cols[1]], array[:, cols[2]]
+
+
+def c7_start_height_m(depth_gcm2, altitude_km, thickness_gcm2):
+    """Height [m] of a FIXCHI vertical depth, by log-thickness interpolation of the table.
+
+    CORSIKA7 converts the FIXCHI depth to a height with its own interpolation of the atmosphere
+    table (cubic spline of log-thickness, atmo.c). Log-linear interpolation of the thickness column
+    reproduces the height recorded by C7 in the IACT header (starting_height) to about 1.1 m for the
+    North profile and 0.01 m for the tropical profile; the analysis uses the header value.
+    """
+    alt = np.asarray(altitude_km, dtype=float) * 1000.0
+    thick = np.asarray(thickness_gcm2, dtype=float)
+    keep = thick > 0.0  # the top node has zero thickness
+    alt, thick = alt[keep], thick[keep]
+    if not thick.min() < depth_gcm2 < thick.max():
+        raise SiteInputError(
+            f"depth {depth_gcm2} g/cm2 outside the table thickness range"
+        )
+    order = np.argsort(thick)
+    return float(np.interp(np.log(depth_gcm2), np.log(thick[order]), alt[order]))
+
+
+def c8_injection_height_m(depth_gcm2, altitude_km, density_gcm3):
+    """Height [m] where the vertical depth above it, the integral of rho dh, equals depth_gcm2.
+
+    Port of CORSIKA8 FlatInterpolatedMedium: density is interpolated linearly in log(rho) against
+    log(altitude) between table nodes and integrated exactly per segment. Nodes at altitude 0 are
+    not used (log of altitude).
+    """
+    h = np.asarray(altitude_km, dtype=float) * 1000.0
+    rho = np.asarray(density_gcm3, dtype=float)
+    keep = (h > 0.0) & (rho > 0.0)
+    h, rho = h[keep], rho[keep]
+    order = np.argsort(h)
+    h, rho = h[order], rho[order]
+    if len(h) < 2:
+        raise SiteInputError("need at least two table nodes above sea level")
+
+    def segment(i, lo, hi):
+        slope = math.log(rho[i + 1] / rho[i]) / math.log(h[i + 1] / h[i])
+        scale = rho[i] * h[i] ** (-slope)  # rho(h) = scale * h**slope, h in m
+        if abs(slope + 1.0) < 1e-9:
+            integral = scale * math.log(hi / lo)
+        else:
+            integral = (
+                scale * (hi ** (slope + 1.0) - lo ** (slope + 1.0)) / (slope + 1.0)
+            )
+        return integral * 100.0  # g/cm2: rho [g/cm3] * dh [cm]
+
+    def depth_above(height):
+        total = 0.0
+        for i in range(len(h) - 1):
+            if h[i + 1] <= height:
+                continue
+            total += segment(i, max(h[i], height), h[i + 1])
+        return total
+
+    if not depth_above(h[0]) >= depth_gcm2 >= depth_above(h[-1]):
+        raise SiteInputError(f"depth {depth_gcm2} g/cm2 outside the table range")
+    lo, hi = float(h[0]), float(h[-1])
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if depth_above(mid) > depth_gcm2:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 def c7_fixchi_time_shift_ns(start_height_m, zenith_deg):
     """Time added to C7 times for a FIXCHI start [ns].
 

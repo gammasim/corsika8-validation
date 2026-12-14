@@ -184,3 +184,41 @@ def test_missing_column_is_reported(tmp_path):
     (c8 / "rhox.csv").write_text("h_m,rho_gcm3\n1000,1e-3\n", encoding="utf-8")
     with pytest.raises(ValueError, match="x_vertical_gcm2"):
         _run(tmp_path, c8, out_name="out3")
+
+
+def test_table_x_inconsistency_is_reported_not_gated(tmp_path):
+    """The C8 gate compares C8 with the integral of the table density (C8 interpolation). A table
+    whose thickness column is 2 % too large is an input-table issue: it must appear in the separate
+    table metrics with its size, and must not fail the C8 X gate."""
+    c8 = _fake_c8(tmp_path)
+    base = tmp_path / "exp.dat"
+    lines = []
+    for line in base.read_text(encoding="utf-8").splitlines():
+        cols = line.split()
+        if line.startswith("#") or len(cols) < 4:
+            lines.append(line)
+            continue
+        cols[2] = f"{float(cols[2]) * 1.02:.8e}"
+        lines.append(" ".join(cols))
+    perturbed = tmp_path / "exp_x2pct.dat"
+    perturbed.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    args = argparse.Namespace(
+        c8_dir=c8,
+        atmprof=perturbed,
+        obslev=OBSLEV_M,
+        c7_log=None,
+        thinned_c8_dir=None,
+        out=tmp_path / "out_x2pct",
+    )
+    result = cmp.run(args)
+    assert max(_value(result, "x_reldiff_max_above_2km")) < 5e-3
+    # 2 % plus the unperturbed difference of the analytic exponential table (about 7e-5)
+    assert max(_value(result, "table_x_vs_rho_integral_reldiff_max")) == pytest.approx(
+        0.02, abs=1e-3
+    )
+    assert all(
+        v == pytest.approx(0.02, abs=1e-3)
+        for v in _value(result, "table_x_vs_rho_integral_reldiff")
+    )
+    slant = _value(result, "slant_obslev_table_column_minus_c8_gcm2", zenith_deg=20.0)
+    assert slant[0] > 0.0

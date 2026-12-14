@@ -196,6 +196,7 @@ def compute_metrics(
     atm: ref.C7Atmosphere,
     fit5: ref.Fit5 | None,
     thinned: dict | None,
+    obs_level_m: float = 2156.0,
 ) -> tuple[list[dict], dict]:
     """Return (metric rows, series dict for the plots)."""
     metrics: list[dict] = []
@@ -203,7 +204,6 @@ def compute_metrics(
     top_m = float(profile.alt_km[-1]) * 1000.0
     table_h = profile.alt_km * 1000.0
     table_n1 = profile.n1
-    table_rho = profile.rho
     table_x = profile.thick
 
     # --- n-1 on the 1 m grid: C8 tabulated, C8 refraction table, C7 port
@@ -295,45 +295,103 @@ def compute_metrics(
             )
         )
 
-    # --- density and thickness against the table (above 2 km, below the second-last row)
+    # --- density and overburden: C8 against the table integrated with the density
+    # interpolation of C8 itself (ref.table_grid_c8). The thickness column of the table is
+    # not compared here; it is an input-table property, reported below.
     xr = c8["rhox"]
-    sel = (xr["h"] >= 2000.0) & (
-        xr["h"] <= 100000.0
-    )  # table reference is self-consistent to 100 km (see report)
+    sel = (xr["h"] >= 2000.0) & (xr["h"] <= 100000.0)
     sel_hi = (xr["h"] > 100000.0) & (xr["h"] <= table_h[-2])
-    x_tab_mask = table_x > 0.0
-    x_spline = _log_table_spline(table_h[x_tab_mask], table_x[x_tab_mask])
-    x_ref = _eval_log_table(x_spline, xr["h"][sel])
+    z_grid, _, x_grid = ref.table_grid_c8(profile)
+    x_ref_all = np.interp(xr["h"], z_grid, x_grid)
+    x_ref = x_ref_all[sel]
     x_rel = np.abs(xr["x"][sel] - x_ref) / x_ref
     metrics.append(
-        _row("x_reldiff_max_above_2km", _max_or_none(x_rel), {"quantity": "X_vs_table"})
+        _row(
+            "x_reldiff_max_above_2km",
+            _max_or_none(x_rel),
+            {"quantity": "X_vs_table_rho_integral"},
+        )
     )
-    rho_spline = _log_table_spline(table_h, table_rho)
-    rho_ref = _eval_log_table(rho_spline, xr["h"][sel])
+    rho_ref = ref.table_density_c8(profile, xr["h"][sel])
     rho_rel = np.abs(xr["rho"][sel] - rho_ref) / rho_ref
     metrics.append(
         _row(
             "rho_reldiff_max_above_2km",
             _max_or_none(rho_rel),
-            {"quantity": "rho_vs_table"},
+            {"quantity": "rho_vs_table_c8_interpolation"},
         )
     )
     if np.any(sel_hi):
-        x_hi = np.abs(
-            xr["x"][sel_hi] - _eval_log_table(x_spline, xr["h"][sel_hi])
-        ) / _eval_log_table(x_spline, xr["h"][sel_hi])
+        x_hi = np.abs(xr["x"][sel_hi] - x_ref_all[sel_hi]) / x_ref_all[sel_hi]
         metrics.append(
             _row(
                 "x_reldiff_max_100_115km",
                 _max_or_none(x_hi),
-                {"quantity": "X_vs_table"},
+                {"quantity": "X_vs_table_rho_integral"},
             )
         )
+
+    # --- table input inconsistency (report only): thickness column against the integral of
+    # the table density with the C8 interpolation, per table row and as maxima
+    x_int_rows = np.interp(table_h, z_grid, x_grid)
+    rows_ok = (x_int_rows > 0.0) & (table_x > 0.0)
+    rows_sel = rows_ok & (table_h >= 2000.0) & (table_h <= 100000.0)
+    dx_rows = table_x - x_int_rows
+    safe_int = np.where(x_int_rows > 0, x_int_rows, 1.0)
+    rel_rows = np.where(rows_ok, dx_rows / safe_int, np.nan)
+    metrics.append(
+        _row(
+            "table_x_vs_rho_integral_reldiff_max",
+            _max_or_none(np.abs(rel_rows[rows_sel])),
+            {"range_km": "2-100"},
+        )
+    )
+    below20 = rows_ok & (table_h <= 20000.0)
+    metrics.append(
+        _row(
+            "table_x_vs_rho_integral_absdiff_max_gcm2",
+            _max_or_none(np.abs(dx_rows[below20])),
+            {"range_km": "0-20"},
+        )
+    )
+    # the same rows against the natural spline of log(rho) (the interpolation that reproduces
+    # the thickness column; see docs note)
+    z_sp, _, x_sp = ref.table_grid_spline(profile)
+    x_sp_rows = np.interp(table_h, z_sp, x_sp)
+    safe_sp = np.where(x_sp_rows > 0, x_sp_rows, 1.0)
+    rel_sp = np.where(rows_ok, np.abs(table_x - x_sp_rows) / safe_sp, np.nan)
+    metrics.append(
+        _row(
+            "table_x_vs_rho_spline_reldiff_max",
+            _max_or_none(rel_sp[rows_sel]),
+            {"range_km": "2-100"},
+        )
+    )
+    for k in range(table_h.size):
+        if rows_ok[k]:
+            metrics.append(
+                _row(
+                    "table_x_vs_rho_integral_reldiff",
+                    float(rel_rows[k]),
+                    {"h_km": round(float(table_h[k]) / 1000.0, 3)},
+                )
+            )
+            metrics.append(
+                _row(
+                    "table_x_vs_rho_integral_gcm2",
+                    float(dx_rows[k]),
+                    {"h_km": round(float(table_h[k]) / 1000.0, 3)},
+                )
+            )
+
+    x_tab_mask = table_x > 0.0
+    x_spline = _log_table_spline(table_h[x_tab_mask], table_x[x_tab_mask])
     x_last = table_h[x_tab_mask][-1]
     series["x"] = {
         "h": xr["h"],
         "x_c8": xr["x"],
-        "x_table": _eval_log_table(x_spline, np.clip(xr["h"], table_h[0], x_last)),
+        "x_table": x_ref_all,
+        "x_col": _eval_log_table(x_spline, np.clip(xr["h"], table_h[0], x_last)),
         "x_sel": sel,
     }
     series["rho"] = {"h": xr["h"], "rho_c8": xr["rho"]}
@@ -355,7 +413,8 @@ def compute_metrics(
         series["x"]["x_fit5"] = None
 
     # --- slant depth: planar (flat, X_v / cos) against spherical, same density (report)
-    rho_func = atm.rho_spline
+    # slant depths use the density as C8 interpolates it (same as the X gate above)
+    rho_func = lambda h: ref.table_density_c8(profile, h)
     sl = c8["slant"]
     series["slant"] = {}
     for zen in _zeniths(sl["zenith"]):
@@ -391,6 +450,19 @@ def compute_metrics(
             "planar": planar,
             "spherical": sph_ref,
         }
+
+    # --- slant depth at the observation level: C7 (table X column, flat X / cos) minus C8
+    # (integrated density), report only. Equal to the input-table difference divided by cos.
+    obs_c8 = float(np.interp(obs_level_m, xr["h"], xr["x"]))
+    obs_col = float(_eval_log_table(x_spline, np.array([obs_level_m]))[0])
+    for zen in (20.0, 40.0, 60.0):
+        metrics.append(
+            _row(
+                "slant_obslev_table_column_minus_c8_gcm2",
+                (obs_col - obs_c8) / math.cos(math.radians(zen)),
+                {"zenith_deg": zen},
+            )
+        )
 
     # --- height convention: spherical altitude against tangent-plane height (report)
     hg = c8["heights"]
@@ -544,9 +616,11 @@ def make_plots(series: dict, out: Path) -> list[Path]:
     fig, ax = plt.subplots(2, 1, figsize=(7, 6), sharex=True)
     rows = _new_rows()
     ax[0].semilogy(xh_km, x["x_c8"], label="C8")
-    ax[0].semilogy(xh_km, x["x_table"], "--", label="table (log spline)")
+    ax[0].semilogy(xh_km, x["x_table"], "--", label="table rho integral (C8 scheme)")
     _long(rows, "value", "c8", xh_km, x["x_c8"])
-    _long(rows, "value", "table", xh_km, x["x_table"])
+    _long(rows, "value", "table_rho_integral", xh_km, x["x_table"])
+    ax[0].semilogy(xh_km, x["x_col"], ":", label="table X column")
+    _long(rows, "value", "table_x_column", xh_km, x["x_col"])
     if x["x_fit5"] is not None:
         ax[0].semilogy(xh_km, x["x_fit5"], ":", label="C7 5-layer fit")
         _long(rows, "value", "c7_fit5", xh_km, x["x_fit5"])
@@ -554,7 +628,9 @@ def make_plots(series: dict, out: Path) -> list[Path]:
     ax[0].legend()
     sel = x["x_sel"]
     ax[1].plot(
-        xh_km[sel], x["x_c8"][sel] / x["x_table"][sel] - 1.0, label="C8 / table - 1"
+        xh_km[sel],
+        x["x_c8"][sel] / x["x_table"][sel] - 1.0,
+        label="C8 / table rho integral - 1",
     )
     _long(
         rows,
@@ -578,6 +654,9 @@ def make_plots(series: dict, out: Path) -> list[Path]:
             xh_km[fs],
             x["x_c8"][fs] / x["x_fit5"][fs] - 1.0,
         )
+    col_rel = x["x_col"][sel] / x["x_table"][sel] - 1.0
+    ax[1].plot(xh_km[sel], col_rel, ":", label="table X column / rho integral - 1")
+    _long(rows, "reldiff", "table_column_vs_integral", xh_km[sel], col_rel)
     ax[1].set_ylabel("relative difference")
     ax[1].set_xlabel("height [km]")
     ax[1].legend()
@@ -694,7 +773,9 @@ def run(args: argparse.Namespace) -> dict:
     fit5 = _fit5_from_log(args.c7_log)
     c8 = _load_c8(Path(args.c8_dir))
     thinned = _load_thinned(Path(args.thinned_c8_dir)) if args.thinned_c8_dir else None
-    metrics, series = compute_metrics(c8, profile, atm, fit5, thinned)
+    metrics, series = compute_metrics(
+        c8, profile, atm, fit5, thinned, float(args.obslev)
+    )
     plots = make_plots(series, out)
     result = {
         "metrics": metrics,

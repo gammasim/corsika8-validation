@@ -287,6 +287,29 @@ def _start_mode(case: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
     return str(start.get("mode", "production")), start
 
 
+def _c7_start_height_from_block(run_dir, case) -> float:
+    """C7 start height [m] of a fixed-depth block, as C7 used it.
+
+    The IACT header (starting_height) is the height C7 used; the provenance value is the
+    harness prediction (log-thickness interpolation, about 1 m from C7 for the North profile).
+    Legacy cases without an IACT file use the case height.
+    """
+    from eventio.iact import IACTFile  # lazy: only needed for C7 blocks
+
+    iact = Path(run_dir) / "telescope.iact"
+    if iact.exists():
+        for event in IACTFile(str(iact)):
+            return float(event.header["starting_height"]) / 100.0
+    prov = Path(run_dir) / "provenance.json"
+    if prov.exists():
+        value = json.loads(prov.read_text()).get("c7_start_height_m")
+        if value is not None:
+            return float(value)
+    if "height_m" in case.get("start", {}):
+        return float(case["start"]["height_m"])
+    raise ValueError(f"{run_dir}: no C7 start height (IACT header, provenance or case)")
+
+
 def summarize_c7(
     run_dir: str | Path,
     case: Mapping[str, Any],
@@ -324,7 +347,9 @@ def summarize_c7(
     iact = _single(list(run_dir.glob("*.iact")), "*.iact")
     run = C7Run(iact)
     telescopes = run.telescopes
-    direction = shower_direction(zenith, azimuth)
+    # the plane delay uses the array-frame direction: the azimuth is counted from magnetic
+    # north, the array x axis is at ARRANG (C8: phiRad = azimuth - arrang)
+    direction = shower_direction(zenith, azimuth - float(case.get("arrang_deg", 0.0)))
 
     xmax_by_index: dict[int, tuple[float, float]] | None = None
     longs = list(run_dir.glob("*.long"))
@@ -394,7 +419,10 @@ def summarize_c8(
     _xs, _ys, zs, _radius = _case_telescopes(case)
     run = C8Run(cher, zs)
     telescopes = run.telescopes
-    direction = shower_direction(float(case["zenith_deg"]), float(case["azimuth_deg"]))
+    direction = shower_direction(
+        float(case["zenith_deg"]),
+        float(case["azimuth_deg"]) - float(case.get("arrang_deg", 0.0)),
+    )
 
     xmax_by_index = None
     prof = cher.parent / "profile" / "profile.parquet"
@@ -465,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
         and args.h_start_m is None
         and case.get("start", {}).get("mode") == "fixed_depth"
     ):
-        args.h_start_m = float(case["start"]["height_m"])
+        args.h_start_m = _c7_start_height_from_block(args.run_dir, case)
     if family == "c7":
         s, sh = summarize_c7(
             args.run_dir,

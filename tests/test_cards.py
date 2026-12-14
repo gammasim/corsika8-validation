@@ -266,6 +266,24 @@ def test_unmatched_settings_refused():
         build_block({**LEGACY, "cherenkov": {"refraction": False}}, "c7", 0)
 
 
+def test_c7_raises_low_telescopes_so_z_below_radius_is_refused():
+    # C7 (IACT grid mode) raises a telescope whose sphere reaches below the ground; C8 does not
+    case = {
+        **LEGACY,
+        "telescopes": {"x_m": [0], "y_m": 0.0, "z_m": 5.0, "radius_m": 10.0},
+    }
+    with pytest.raises(UnmatchedConfig):
+        build_block(case, "c7", 0)
+    with pytest.raises(UnmatchedConfig):
+        build_block(case, "c8", 0)
+    ok = {
+        **LEGACY,
+        "telescopes": {"x_m": [0], "y_m": 0.0, "z_m": 10.0, "radius_m": 10.0},
+    }
+    build_block(ok, "c7", 0)
+    build_block(ok, "c8", 0)
+
+
 def test_site_mode_needs_resolved_inputs():
     case = {**LEGACY, "inputs": {"mode": "site", "site": "North", "model_version": "x"}}
     with pytest.raises(ConfigError):

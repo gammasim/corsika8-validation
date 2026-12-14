@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .seeds import block_seed, c7_seed_lines, n_blocks, shower_ids
+from .site_inputs import c7_start_height_m, c8_injection_height_m, read_profile_table
 
 # ---- container paths (single place to change) -------------------------------------
 C7_BINARY = "/opt/corsika7/bin/corsika"  # run with stdin = card
@@ -164,6 +165,10 @@ class BlockInputs:
     overrides: list[dict] = field(default_factory=list)
     start_mode: str = "fixed_height"
     resolved_needed: bool = False
+    c7_start_height_m: float | None = (
+        None  # site fixed-depth start (C7 clock origin), m
+    )
+    c8_injection_height_m: float | None = None  # site fixed-depth injection (C8), m
 
 
 # ---- number formatting -------------------------------------------------------------
@@ -259,8 +264,14 @@ def validate_case(case: dict) -> None:
         if "height_m" not in start or "depth_gcm2" in start:
             raise ConfigError("fixed_height start needs height_m only")
     elif smode == "fixed_depth":
-        if "height_m" not in start or "depth_gcm2" not in start:
-            raise ConfigError("fixed_depth start needs depth_gcm2 and height_m")
+        if "depth_gcm2" not in start:
+            raise ConfigError("fixed_depth start needs depth_gcm2")
+        if mode == "legacy" and "height_m" not in start:
+            raise ConfigError("legacy fixed_depth start needs depth_gcm2 and height_m")
+        if mode == "site" and "height_m" in start:
+            raise ConfigError(
+                "site fixed_depth start takes depth_gcm2 only: the heights follow from the site atmosphere"
+            )
     elif smode == "production":
         if set(start) - {"mode"}:
             raise ConfigError("production start takes no parameters")
@@ -388,11 +399,30 @@ def _base(case: dict, block: int, code_family: str, resolved: dict | None) -> di
     }
 
 
+def _site_heights(p: dict) -> dict:
+    """Site fixed-depth starts: C7 start and C8 injection heights [m] from the resolved atmosphere.
+
+    The C8 injection is where the integral of rho dh of the site table reaches the depth (C8
+    FlatInterpolatedMedium); the C7 start is where C7 converts the FIXCHI depth (table thickness).
+    """
+    if p["res"]["mode"] != "site" or p["smode"] != "fixed_depth":
+        return {}
+    depth = float(p["start"]["depth_gcm2"])
+    alt_km, rho, thick = read_profile_table(p["res"]["atmosphere_path"])
+    return {
+        "c7_start_m": c7_start_height_m(depth, alt_km, thick),
+        "c8_injection_m": c8_injection_height_m(depth, alt_km, rho),
+    }
+
+
 def _time_shift_ns(p: dict) -> float:
     """C7 time zero with FIXCHI: (120 km - h_start)/cos(theta)/c, in ns (design.md)."""
     if p["smode"] != "fixed_depth":
         return 0.0
-    h = float(p["start"]["height_m"])
+    h = p.get("c7_start_m")
+    if h is None:
+        h = float(p["start"]["height_m"])
+    h = float(h)
     return (TOP_OF_ATMOSPHERE_M - h) / math.cos(math.radians(p["zenith"])) / C_M_PER_NS
 
 
@@ -406,7 +436,16 @@ def _check_match(p: dict) -> None:
         raise UnmatchedConfig(
             "C7 card always uses refraction: cherenkov.refraction must be true"
         )
-    if p["smode"] == "fixed_depth" and p["start"].get("height_m") is None:
+    if p["tel_z"] < p["tel_r"]:
+        raise UnmatchedConfig(
+            "C7 raises telescopes with z < radius (IACT grid mode) and C8 does not: "
+            "telescopes.z_m must be at least radius_m"
+        )
+    if (
+        p["smode"] == "fixed_depth"
+        and p.get("c8_injection_m") is None
+        and p["start"].get("height_m") is None
+    ):
         raise UnmatchedConfig("fixed_depth needs height_m for the C8 injection point")
 
 
@@ -560,7 +599,10 @@ def render_c8_argv(p: dict, c8: dict, *, atmosphere_arg: str) -> list[str]:
             "--force-interaction",
         ]
     elif p["smode"] == "fixed_depth":
-        a += ["--injection-height", _plain(p["start"]["height_m"])]
+        injection = p.get("c8_injection_m")
+        if injection is None:
+            injection = p["start"]["height_m"]
+        a += ["--injection-height", _plain(injection)]
     else:
         a += ["--injection-height", _plain(C8_PRODUCTION_INJECTION_M)]
     a += [
@@ -618,6 +660,7 @@ def build_block(
     if not 0 <= block < n_blocks(int(case["showers"]), int(case["block_size"])):
         raise ConfigError(f"block {block} outside the case ({case['showers']} showers)")
     p = _base(case, block, family, resolved)
+    p.update(_site_heights(p))
     _check_match(p)
     record: list[dict] = []
     if p["res"]["mode"] == "site":
@@ -638,6 +681,8 @@ def build_block(
         binary=C7_BINARY if family == "c7" else C8_BINARY,
         start_mode=p["smode"],
         resolved_needed=p["res"]["mode"] == "site",
+        c7_start_height_m=p.get("c7_start_m"),
+        c8_injection_height_m=p.get("c8_injection_m"),
         atmosphere_mode=p["res"]["mode"],
         atmosphere_source=atm_source,
         atmosphere_name=atm_name

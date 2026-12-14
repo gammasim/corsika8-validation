@@ -102,6 +102,18 @@
     },
     {
       "metric": "x_fit5_reldiff_max"
+    },
+    {
+      "metric": "table_x_vs_rho_integral_reldiff_max"
+    },
+    {
+      "metric": "table_x_vs_rho_integral_absdiff_max_gcm2"
+    },
+    {
+      "metric": "table_x_vs_rho_spline_reldiff_max"
+    },
+    {
+      "metric": "slant_obslev_table_column_minus_c8_gcm2"
     }
   ]
 }

@@ -16,8 +16,7 @@
   "azimuth_deg": 0,
   "start": {
     "mode": "fixed_depth",
-    "depth_gcm2": 135.794,
-    "height_m": 15001.15
+    "depth_gcm2": 135.794
   },
   "showers": 200,
   "block_size": 50,

@@ -252,9 +252,12 @@ def filter_case():
         "name": "Cone filter on and off: identical hit lists",
         "stage": 2,
         "kind": "tracks",
-        "description": "Replay of the same segments with the cone filter on and off (same RNG stream per segment), "
-        "including 20 uses at the largest scatter radius. Exact equality of the hit lists. Inputs are the "
-        "replay outputs of the C8 emitter (not yet produced).",
+        "description": "Written hits with the cone filter audit (Cherenkov::setConeFilterAudit: rejected steps "
+        "propagated and counted, not written) against the filter off (reference), RNG streams rewound per pass; "
+        "the audit count must be 0. Producers in the C8 test binary: testModules CherenkovConeFilterIdentity with "
+        "C8VAL_FILTER_IDENTITY_DIR (synthetic e+-, mu+- and near-threshold segments, 20 uses at a 300 m scatter "
+        "radius, far observer), and [.c8val-fullreplay] with C8VAL_CONE_FILTER=audit and 0 (C7 gamma 100 GeV dump). "
+        "Exact equality of the hit lists.",
         "requires": [],
         "commands": [
             {
@@ -263,7 +266,7 @@ def filter_case():
                 + [
                     "filter-identity",
                     "--root",
-                    f"{DATA}/results/filter-identity",
+                    f"{DATA}/results/filter-identity-c8",
                     "--out",
                     "{out}/metrics.json",
                 ],

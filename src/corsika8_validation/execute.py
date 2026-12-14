@@ -52,6 +52,10 @@ ANALYSIS_IMAGE = "analysis.sif"
 PROVENANCE = "provenance.json"
 SUMMARY = "summary.parquet"
 APPTAINER_NUL = "apptainer.nul"
+#: C8 development builds (scripts/c8-dev.sh): mount points in the dev image and the binary.
+DEV_SRC = "/workdir/corsika"
+DEV_BUILD = "/workdir/corsika-build"
+DEV_BINARY_IN_BUILD = "applications/c8_air_shower"
 TIMING = "timing.txt"
 RUN_LOG = "run.log"
 
@@ -145,12 +149,22 @@ def image_info(env: Env, revision: str, code: str) -> dict:
     if not path.is_file():
         raise ExecuteError(f"image for {code} not found: {path}")
     sha = entry.get("sha256") or sha256_file(path)  # computed, not cached, when missing
-    return {
+    info = {
         "key": code,
         "file": str(path),
         "sha256": sha,
         "source_revisions": entry.get("source_revisions", {}),
     }
+    if "dev_build" in entry:
+        # a C8 development build (scripts/c8-dev.sh): <dir>/src and <dir>/build are bound over
+        # the image's /workdir tree and the build-tree binary is run
+        dev = Path(entry["dev_build"])
+        binary = dev / "build" / DEV_BINARY_IN_BUILD
+        if code != "c8" or not binary.is_file():
+            raise ExecuteError(f"dev build for {code} not usable: {binary}")
+        info["dev_build"] = str(dev)
+        info["dev_binary_sha256"] = sha256_file(binary)
+    return info
 
 
 # ---- paths and provenance -----------------------------------------------------------
@@ -218,15 +232,25 @@ class Plan:
     resolved: dict | None = None  # {"path", "sha256"} in site mode
 
 
-def apptainer_args(env: Env, inputs: BlockInputs, bd: Path, image: str) -> list[str]:
-    """``apptainer`` arguments (without the program name) that run the code for one block."""
+def apptainer_args(
+    env: Env, inputs: BlockInputs, bd: Path, image: str, dev_build: str | None = None
+) -> list[str]:
+    """``apptainer`` arguments (without the program name) that run the code for one block.
+
+    With ``dev_build`` (C8 only) the build-tree binary of that development build is run.
+    """
     binds = [f"{bd}:{bd}"]
     if inputs.family == "c7":
         binds.append(f"{env.tables}:{C7_TABLES_DIR.rstrip('/')}:ro")
         cmd = ["bash", "-c", f"exec {inputs.binary} < {C7_CARD_NAME}"]
     else:
         binds.append(f"{env.proposal}:{C8_PROPOSAL_DIR}")
-        cmd = [inputs.binary, *inputs.argv]
+        binary = inputs.binary
+        if dev_build is not None:
+            binds.append(f"{dev_build}/src:{DEV_SRC}:ro")
+            binds.append(f"{dev_build}/build:{DEV_BUILD}:ro")
+            binary = f"{DEV_BUILD}/{DEV_BINARY_IN_BUILD}"
+        cmd = [binary, *inputs.argv]
     args = ["exec", "--cleanenv"]
     for b in binds:
         args += ["--bind", b]
@@ -272,7 +296,7 @@ def prepare(
     res = None
     if resolved_path is not None:
         res = {"path": str(resolved_path), "sha256": sha256_file(Path(resolved_path))}
-    args = apptainer_args(env, inputs, bd, image["file"])
+    args = apptainer_args(env, inputs, bd, image["file"], image.get("dev_build"))
     (bd / APPTAINER_NUL).write_bytes(b"\0".join(a.encode() for a in args) + b"\0")
     prov = {
         "case_id": case["id"],
@@ -297,6 +321,14 @@ def prepare(
         "resolved_inputs": res,
         "overrides": inputs.overrides,
         "c7_time_shift_ns": inputs.time_shift_ns,
+        **(
+            {
+                "c7_start_height_m": inputs.c7_start_height_m,
+                "c8_injection_height_m": inputs.c8_injection_height_m,
+            }
+            if inputs.c7_start_height_m is not None
+            else {}
+        ),
         "start_mode": inputs.start_mode,
         "apptainer_argv": ["apptainer", *args],
         "status": "prepared",
