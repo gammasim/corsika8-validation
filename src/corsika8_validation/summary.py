@@ -331,7 +331,15 @@ def summarize_c7(
     if longs:
         t_first = t_first_gcm2
         if t_first is None:
-            atm = run_dir / "atmprof1.dat"
+            # legacy runs copy atmprof1.dat, site runs atmosphere.dat (cards.C7_ATMOFILE_SITE)
+            atm = next(
+                (
+                    run_dir / n
+                    for n in ("atmprof1.dat", "atmosphere.dat")
+                    if (run_dir / n).exists()
+                ),
+                run_dir / "atmprof1.dat",
+            )
             if inj_m is not None and atm.exists():
                 t_first = profiles.atmosphere_thickness_gcm2(atm, inj_m)
         if t_first is not None:

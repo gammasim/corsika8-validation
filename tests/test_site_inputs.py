@@ -136,21 +136,20 @@ def _synthetic_resolved(ecut_gamma=0.02):
     }
 
 
-def test_match_flags_c8_unsupported_items_and_blocks():
-    matched = si.match(_synthetic_resolved())
+def test_match_field_and_arrang_and_blocks_on_unmatched():
+    matched = si.match(_synthetic_resolved(ecut_gamma=0.05))
     items = matched["items"]
-    assert items["magnet"]["status"] == si.STATUS_UNMATCHED
-    assert items["magnet"]["c8"] is None
+    assert items["magnet"]["status"] == si.STATUS_MATCHED
+    assert items["magnet"]["c8"] == ["--magnetic-field", "30.909", "23.409"]
     assert items["magnet"]["c7"] == "MAGNET 30.909 23.409"
-    assert items["arrang"]["status"] == si.STATUS_UNMATCHED
+    assert items["arrang"]["c8"] == ["--arrang", "-4.3167"]
     assert items["obslev"]["c8"] == ["--observation-level", "2156"]
     assert items["cwavlg"]["c8"] == ["--cher-wlmin", "240", "--cher-wlmax", "1000"]
-    assert items["ecuts"]["status"] == si.STATUS_MATCHED
     reasons = si.blocked_reasons(matched)
-    assert any(r.startswith("magnet") for r in reasons)
-    assert any(r.startswith("arrang") for r in reasons)
-    assert si.blocked_metrics(reasons)["blocked"].startswith("magnet")
+    assert reasons and all(r.startswith("ecuts") for r in reasons)
+    assert si.blocked_metrics(reasons)["blocked"].startswith("ecuts")
     assert si.blocked_metrics([]) == {}
+    assert si.blocked_reasons(si.match(_synthetic_resolved())) == []
 
 
 def test_ecuts_gamma_electron_mismatch_is_unmatched():
@@ -204,8 +203,9 @@ def test_run_items_hadronic_and_phip():
     }
     items = si.match(_synthetic_resolved(), run=run)["items"]
     assert items["hadronic"]["c8"] == ["-M", "EPOS-LHC-R", "-T", "79.4328"]
-    # geomagnetic alignment is not expressible in C8 (rotation -4.3 deg here)
-    assert items["phip"]["status"] == si.STATUS_UNMATCHED
+    # C8 --azimuth takes PHIP (magnetic frame) like C7; --arrang converts it
+    assert items["phip"]["status"] == si.STATUS_MATCHED
+    assert items["phip"]["c8"][0] == "--azimuth"
 
 
 def test_sphere_below_radius_is_unmatched():
@@ -294,11 +294,11 @@ def test_atmosphere_table_height_north(north):
 
 
 @requires_models
-def test_match_north_default_is_blocked(north):
+def test_match_north_default_is_matched(north):
     matched = si.match(north)
-    reasons = si.blocked_reasons(matched)
-    assert any(r.startswith("magnet") for r in reasons)
-    assert any(r.startswith("arrang") for r in reasons)
+    assert si.blocked_reasons(matched) == []
+    assert matched["items"]["magnet"]["c8"] == ["--magnetic-field", "30.909", "23.409"]
+    assert matched["items"]["arrang"]["c8"] == ["--arrang", "-4.3167"]
     assert matched["items"]["obslev"]["status"] == si.STATUS_MATCHED
     assert matched["items"]["telescopes"]["status"] == si.STATUS_MATCHED
 
@@ -322,8 +322,8 @@ def test_main_resolve_and_check(tmp_path):
     )
     data = json.loads(out.read_text())
     assert data["schema"] == si.SCHEMA
-    # the default North case is blocked on the C8 field and rotation items
-    assert si.main(["--check", str(out)]) == si.EXIT_BLOCKED
+    # all default North items are expressible in C8 (field and ARRANG options)
+    assert si.main(["--check", str(out)]) == 0
 
 
 def test_main_rejects_unknown_site(tmp_path):

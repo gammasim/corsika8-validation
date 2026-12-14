@@ -305,3 +305,20 @@ def test_evaluate_no_gates_is_recorded():
 
 def test_module_exports_bootstrap_default():
     assert gates.DEFAULT_BOOTSTRAP == 2000
+
+
+def test_underpowered_row_is_inconclusive():
+    from corsika8_validation import gates
+
+    gate = [{"metric": "m", "kind": "ratio", "tol": 0.02}]
+    rows = [
+        {
+            "metric": "m",
+            "bin": {},
+            "value": 1.0,
+            "lo": None,
+            "hi": None,
+            "underpowered": True,
+        }
+    ]
+    assert gates.evaluate(gate, rows)["status"] == gates.INCONCLUSIVE

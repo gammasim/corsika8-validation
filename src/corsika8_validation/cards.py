@@ -44,7 +44,8 @@ C8_PRODUCTION_INJECTION_M = (
     120_000.0  # C8 default is 112.75 km; production uses C7's 120 km
 )
 C_M_PER_NS = 0.299792458
-C8_FIXED_B_UT = (50.0, 0.0)  # C8 build: uniform 50 uT along +x (no CLI option)
+LEGACY_B_UT = (50.0, 0.0)  # legacy cases: MAGNET 50 0 (C8 --magnetic-field 50 0)
+LEGACY_ARRANG_DEG = 0.0
 
 PRIMARIES = {  # name: (C7 PRMPAR, PDG)
     "gamma": (1, 22),
@@ -87,6 +88,8 @@ CASE_KEYS = {
     "timeout",
     "commands",
     "_path",
+    "pointing",
+    "muon_impact_primary",
     # shower keys
     "inputs",
     "primary",
@@ -102,6 +105,7 @@ CASE_KEYS = {
     "cuts_gev",
     "cherenkov",
     "magnetic_field_ut",
+    "arrang_deg",
     "observation_level_m",
     "max_bunches",
     "impact_correction",
@@ -169,6 +173,12 @@ def _f90(x: float) -> str:
     if x.is_integer():
         return f"{int(x)}."
     return f"{x:.10g}"
+
+
+def _magnet(x: float) -> str:
+    """MAGNET component as in the legacy cards (50.0 0.0), full precision otherwise."""
+    x = float(x)
+    return f"{x:.1f}" if x == round(x, 1) else f"{x:.10g}"
 
 
 def _plain(x: float) -> str:
@@ -287,16 +297,32 @@ def _resolved_params(case: dict, resolved: dict | None) -> dict:
         raise ConfigError(
             "resolved-inputs.json needs atmosphere and observation_level_m"
         )
-    if (
-        "magnetic_field_ut" in resolved
-        and tuple(resolved["magnetic_field_ut"]) != C8_FIXED_B_UT
-    ):
-        raise UnmatchedConfig("site magnetic field differs from the fixed C8 field")
-    return {
+
+    def value(entry):
+        return entry["value"] if isinstance(entry, dict) else entry
+
+    atm = resolved["atmosphere"]
+    atm_path = atm.get("path") if isinstance(atm, dict) else atm
+    if not atm_path:
+        raise ConfigError(
+            "resolved-inputs.json has no atmprof path (write it with c8val inputs --out)"
+        )
+    out = {
         "mode": "site",
-        "obs_m": float(resolved["observation_level_m"]),
-        "atmosphere_path": resolved["atmosphere"],
+        "obs_m": float(value(resolved["observation_level_m"])),
+        "atmosphere_path": atm_path,
     }
+    field = resolved.get("magnetic_field")
+    if isinstance(field, dict):
+        out["b_ut"] = (
+            float(value(field["bx_north_ut"])),
+            float(value(field["bz_down_ut"])),
+        )
+    elif "magnetic_field_ut" in resolved:
+        out["b_ut"] = tuple(float(v) for v in resolved["magnetic_field_ut"])
+    if "arrang_deg" in resolved:
+        out["arrang"] = float(value(resolved["arrang_deg"]))
+    return out
 
 
 def _base(case: dict, block: int, code_family: str, resolved: dict | None) -> dict:
@@ -319,11 +345,12 @@ def _base(case: dict, block: int, code_family: str, resolved: dict | None) -> di
             f"hadronic model {hadronic['model']!r} not available in C8"
         )
     res = _resolved_params(case, resolved)
-    b_ut = tuple(float(v) for v in case.get("magnetic_field_ut", C8_FIXED_B_UT))
-    if res["mode"] == "legacy" and b_ut != C8_FIXED_B_UT:
-        raise UnmatchedConfig(
-            f"magnetic field {b_ut} uT: C8 has only the fixed 50 uT along +x"
-        )
+    # field (C7 MAGNET BX BZ, uT) and array rotation (C7 ARRANG, deg): the site values, or
+    # the case values, or the legacy 50 uT along magnetic north with ARRANG 0
+    b_ut = tuple(
+        float(v) for v in case.get("magnetic_field_ut", res.get("b_ut", LEGACY_B_UT))
+    )
+    arrang = float(case.get("arrang_deg", res.get("arrang", LEGACY_ARRANG_DEG)))
     imp = case.get("impact_correction", "on" if smode == "production" else "off")
     if imp not in ("on", "off"):
         raise ConfigError("impact_correction must be on or off")
@@ -342,6 +369,7 @@ def _base(case: dict, block: int, code_family: str, resolved: dict | None) -> di
         "obs_m": res["obs_m"],
         "res": res,
         "b_ut": b_ut,
+        "arrang": arrang,
         "xs": xs,
         "ys": [float(v) for v in ys],
         "tel_z": float(tel["z_m"]),
@@ -406,6 +434,7 @@ def _c7_params(p: dict, overrides: dict, record: list[dict]) -> dict:
         "hilow": p["hadronic"].get("transition_gev"),
         "impact_correction": p["impact"],
         "magnet": list(p["b_ut"]),
+        "arrang": p["arrang"],
     }
     return _overrides({"overrides": overrides}, "c7", c7, record)
 
@@ -435,9 +464,9 @@ def render_c7_card(p: dict, c7: dict, *, atmofile: str) -> str:
     ]
     if c7["impact_correction"] == "off":
         lines.append("IACT impact_correction off")
-    lines.append(f"MAGNET {c7['magnet'][0]:.1f} {c7['magnet'][1]:.1f}")
+    lines.append(f"MAGNET {_magnet(c7['magnet'][0])} {_magnet(c7['magnet'][1])}")
     lines += [
-        "ARRANG 0.",
+        f"ARRANG {_f90(c7['arrang'])}",
         "ECUTS " + " ".join(_f90(v) for v in c7["ecuts"]),
         f"CERSIZ {_f90(c7['cersiz'])}",
         "CWAVLG " + " ".join(_f90(v) for v in c7["cwavlg"]),
@@ -518,6 +547,11 @@ def render_c8_argv(p: dict, c8: dict, *, atmosphere_arg: str) -> list[str]:
         atmosphere_arg,
         "--observation-level",
         _plain(p["obs_m"]),
+        "--magnetic-field",
+        _plain(p["b_ut"][0]),
+        _plain(p["b_ut"][1]),
+        "--arrang",
+        _plain(p["arrang"]),
     ]
     if p["smode"] == "fixed_height":
         a += [

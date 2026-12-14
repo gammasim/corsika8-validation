@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import shutil
 import subprocess
 import sys
@@ -164,7 +165,9 @@ def main(argv: list[str]) -> int:
         log_dir_of(env, revision, case["id"]).mkdir(parents=True, exist_ok=True)
     sub_dir = env.raw / revision / "condor"
     sub_dir.mkdir(parents=True, exist_ok=True)
-    sub = sub_dir / "blocks.sub"
+    # a new file per submission: an old submit file is never picked up again by mistake
+    stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%S")
+    sub = sub_dir / f"blocks-{stamp}.sub"
     sub.write_text(text)
     print(f"wrote {len(jobs)} jobs to {sub}")
     if shutil.which("condor_submit") is None:

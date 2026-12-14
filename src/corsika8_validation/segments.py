@@ -28,7 +28,13 @@ FRAME = "x north, y west, z up; origin core at observation level, z altitude a.s
 FRAME_C7_TRACKING = (
     "x north, y west, z up; origin below the primary start point, z altitude a.s.l."
 )
-FRAMES = (FRAME, FRAME_C7_TRACKING)
+# CORSIKA8 segment dump: spherical geometry, so (x, y, z) is not Cartesian and the chord
+# computed from it is not a lower bound of the path length (no chord check)
+FRAME_C8_SPHERICAL = (
+    "spherical: x, y root-frame offsets from the core (array frame), z = |p| - R_E "
+    "(altitude a.s.l.)"
+)
+FRAMES = (FRAME, FRAME_C7_TRACKING, FRAME_C8_SPHERICAL)
 UNITS = {"length": "m", "time": "ns", "energy": "GeV"}
 EMISSION_UNITS = {"length": "m", "time": "ns"}
 OBSERVATION_LEVEL_M = 2156.0  # CTA cards: OBSLEV 215600 (cm)
@@ -283,7 +289,7 @@ def read_json(path: str | Path) -> Any:
 # ---------------------------------------------------------------- validation
 
 
-def check_segments(segments: Sequence[Segment]) -> list[str]:
+def check_segments(segments: Sequence[Segment], frame: str | None = None) -> list[str]:
     """Problems in a segment table (empty list if valid).
 
     Checks finite values, flags, unit direction, energies (mass and monotone loss within a
@@ -331,7 +337,7 @@ def check_segments(segments: Sequence[Segment]) -> list[str]:
             bad("path_length must be positive")
         else:
             chord = s.chord_length
-            if chord > s.path_length + CHORD_TOL_M:
+            if frame != FRAME_C8_SPHERICAL and chord > s.path_length + CHORD_TOL_M:
                 bad(f"chord {chord!r} m exceeds path_length {s.path_length!r} m")
         if not s.weight > 0:
             bad("weight must be positive")
@@ -428,7 +434,7 @@ def write_segment_table(
     csv_path: str | Path, segments: Sequence[Segment], meta: dict[str, Any]
 ) -> None:
     """Write `<name>.csv` and `<name>.meta.json`; refuses invalid content."""
-    issues = check_segments(segments) + check_meta(meta)
+    issues = check_segments(segments, meta.get("frame")) + check_meta(meta)
     if issues:
         raise TableError("invalid segment table:\n  " + "\n  ".join(issues))
     path = Path(csv_path)
@@ -474,7 +480,7 @@ def read_segment_table(
         raise TableError(f"{path}: sidecar {meta_file.name} missing")
     meta = read_json(meta_file)
     if validate:
-        issues = check_segments(segments) + check_meta(meta)
+        issues = check_segments(segments, meta.get("frame")) + check_meta(meta)
         if issues:
             raise TableError(
                 f"{path}: invalid segment table:\n  " + "\n  ".join(issues)

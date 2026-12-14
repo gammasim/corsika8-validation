@@ -25,6 +25,11 @@ LAZY = {
     "execute": "execute",
     "submit": "htcondor",
     "merge": "merge",
+    "lightpool": "lightpool",
+    "plot": "plots",
+    "tracks": "tracks",
+    "muon-rings": "muon_rings",
+    "atmosphere": "atmosphere_compare",
 }
 
 

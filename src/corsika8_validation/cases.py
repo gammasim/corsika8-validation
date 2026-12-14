@@ -14,7 +14,7 @@ from typing import Any
 
 DEFAULT_RAW = "/lustre/fs24/group/cta/users/maierg/corsika8/raw"
 
-KINDS = ("shower", "replay", "build", "response")
+KINDS = ("shower", "replay", "build", "response", "tracks")
 PRIMARIES = ("gamma", "electron", "positron", "mu-", "mu+", "proton")
 START_MODES = ("fixed_height", "fixed_depth", "production")
 INPUT_MODES = ("legacy", "site")
@@ -41,6 +41,7 @@ KIND_REQUIRED = {
     "replay": ("segments", "emitters"),
     "build": (),
     "response": ("samples", "obdeect"),
+    "tracks": (),
 }
 ID_RE = re.compile(r"^[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)+$")
 _PLACEHOLDER_RE = re.compile(r"\{(" + "|".join(PLACEHOLDERS) + r")\}")

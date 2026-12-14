@@ -1,0 +1,8 @@
+{
+  "id": "atmosphere",
+  "cases": [
+    "../cases/atmosphere/atmprof1.json",
+    "../cases/atmosphere/north.json",
+    "../cases/atmosphere/south.json"
+  ]
+}

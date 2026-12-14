@@ -115,6 +115,11 @@ def test_legacy_c8_argv_matches_run_c8():
         C8_ATMOSPHERE_IMAGE,
         "--observation-level",
         "2156",
+        "--magnetic-field",
+        "50",
+        "0",
+        "--arrang",
+        "0",
         "--injection-height",
         "25000",
         "--force-interaction",
@@ -256,9 +261,6 @@ def test_unmatched_settings_refused():
     # C8 has one em cut for electrons, positrons and photons
     with pytest.raises(UnmatchedConfig):
         build_block({**LEGACY, "cuts_gev": {"gamma": 0.05, "em": 0.02}}, "c8", 0)
-    # C8 magnetic field is fixed at 50 uT along +x
-    with pytest.raises(UnmatchedConfig):
-        build_block({**LEGACY, "magnetic_field_ut": [30.0, 0.0]}, "c8", 0)
     # the C7 card always uses refraction
     with pytest.raises(UnmatchedConfig):
         build_block({**LEGACY, "cherenkov": {"refraction": False}}, "c7", 0)
@@ -288,3 +290,35 @@ def test_cards_main_prints_card(capsys, tmp_path):
 def test_block_out_of_range():
     with pytest.raises(ConfigError):
         build_block(LEGACY, "c7", 1)
+
+
+def test_field_and_arrang_reach_both_codes():
+    case = {**LEGACY, "magnetic_field_ut": [30.909, 23.409], "arrang_deg": -4.3167}
+    card = build_block(case, "c7", 0).card.splitlines()
+    assert "MAGNET 30.909 23.409" in card
+    assert "ARRANG -4.3167" in card
+    argv = build_block(case, "c8", 0).argv
+    i = argv.index("--magnetic-field")
+    assert argv[i + 1 : i + 3] == ["30.909", "23.409"]
+    assert argv[argv.index("--arrang") + 1] == "-4.3167"
+
+
+def test_site_mode_reads_nested_resolved_inputs(tmp_path):
+    atm = tmp_path / "atm.dat"
+    atm.write_text("# atm\n")
+    resolved = {
+        "atmosphere": {"path": str(atm), "c7_file": "atm.dat"},
+        "observation_level_m": {"value": 2147.0},
+        "magnetic_field": {
+            "bx_north_ut": {"value": 20.552},
+            "bz_down_ut": {"value": -9.367},
+        },
+        "arrang_deg": {"value": -4.533},
+    }
+    case = {
+        **LEGACY,
+        "inputs": {"mode": "site", "site": "South", "model_version": "8.0.0"},
+    }
+    card = build_block(case, "c7", 0, resolved=resolved).card.splitlines()
+    assert "MAGNET 20.552 -9.367" in card and "ARRANG -4.533" in card
+    assert "OBSLEV 214700." in card

@@ -25,6 +25,7 @@ from .execute import SUMMARY, Env, read_provenance, resolve_revision
 from .seeds import n_blocks
 
 SHOWERS = "showers.parquet"
+EXTRA_TABLES = ("lightpool.parquet", "lightpool_hists.parquet")
 KNOWN_CODES = ("c7", "c7-generic", "c7-opt", "c8")
 _BLOCK_RE = re.compile(r"^block-(\d{3})$")
 
@@ -138,6 +139,9 @@ def merge_case(
         "codes": {},
     }
     all_s, all_h = [], []
+    # optional per-block tables (light-pool observables), merged when every used block has them
+    extra = {name: [] for name in EXTRA_TABLES}
+    extra_missing = {name: 0 for name in EXTRA_TABLES}
     for code in codes:
         blocks = {}
         cdir = case_dir / code
@@ -164,11 +168,27 @@ def merge_case(
         }
         all_s += s
         all_h += h
+        for b in res.used:
+            for name in EXTRA_TABLES:
+                f = blocks[b] / name
+                if f.exists():
+                    extra[name].append(pq.read_table(f))
+                else:
+                    extra_missing[name] += 1
     out.mkdir(parents=True, exist_ok=True)
     if all_s:
         pq.write_table(pa.concat_tables(all_s), out / SUMMARY)
     if all_h:
         pq.write_table(pa.concat_tables(all_h), out / SHOWERS)
+    for name, tables in extra.items():
+        if tables and extra_missing[name] == 0:
+            pq.write_table(
+                pa.concat_tables(tables, promote_options="default"), out / name
+            )
+        elif tables:
+            report.setdefault("warnings", []).append(
+                f"{name}: missing in {extra_missing[name]} used blocks, not merged"
+            )
     report["total"] = {
         "showers": sum(v["showers"] for v in report["codes"].values()),
         "cpu_s": round(sum(v["cpu_s"] for v in report["codes"].values()), 3),

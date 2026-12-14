@@ -1,0 +1,33 @@
+{
+  "id": "tracks.filter-identity",
+  "name": "Cone filter on and off: identical hit lists",
+  "stage": 2,
+  "kind": "tracks",
+  "description": "Replay of the same segments with the cone filter on and off (same RNG stream per segment), including 20 uses at the largest scatter radius. Exact equality of the hit lists. Inputs are the replay outputs of the C8 emitter (not yet produced).",
+  "requires": [],
+  "commands": [
+    {
+      "name": "filter-identity",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "filter-identity",
+        "--root",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/results/filter-identity",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "filter_identity_mismatch",
+      "kind": "exact",
+      "expected": 0,
+      "tol": 0,
+      "unit": "rows"
+    }
+  ],
+  "record": []
+}

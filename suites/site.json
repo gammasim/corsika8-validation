@@ -1,0 +1,13 @@
+{
+  "id": "site",
+  "cases": [
+    "../cases/shower/north-z20-g100-fixed.json",
+    "../cases/shower/north-z20-e100-fixed.json",
+    "../cases/shower/north-z20-mu8-fixed.json",
+    "../cases/shower/north-z20-mu20-fixed.json",
+    "../cases/shower/north-z20-mu100-fixed.json",
+    "../cases/shower/north-z20-p1000-fixed.json",
+    "../cases/shower/north-z20-p10000-fixed.json",
+    "../cases/shower/south-z20-g100-fixed.json"
+  ]
+}

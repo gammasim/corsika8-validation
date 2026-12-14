@@ -192,7 +192,10 @@ def evaluate(
                 "tlo": tlo,
                 "thi": thi,
             }
-            if _finite_or_none(value) and _finite_or_none(lo) and _finite_or_none(hi):
+            if row.get("underpowered") and _finite_or_none(value):
+                # too little light for an interval: collect more showers
+                bin_result["status"] = INCONCLUSIVE
+            elif _finite_or_none(value) and _finite_or_none(lo) and _finite_or_none(hi):
                 bin_result["status"] = decide(lo, hi, tlo, thi)
             else:
                 bin_result["status"] = ERROR

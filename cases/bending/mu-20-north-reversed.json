@@ -1,0 +1,229 @@
+{
+  "id": "bending.mu-20-north-reversed",
+  "name": "mu- 20 GeV bending, north-reversed field",
+  "stage": 2,
+  "kind": "shower",
+  "description": "mu- 20 GeV, 20 deg, fixed depth 135.794 g/cm2 (15001.15 m), 200 showers, legacy inputs. Field north-reversed: [-30.909, -23.409] uT, ARRANG -4.3167 deg. C8 max_deflection_angle 0.2 rad (default 0.2). Telescopes: 17 spheres along y at x = 0 plus 17 along x at y = 0 (shared origin: 33 spheres). C7 is rerun for each field and deflection limit (plan: acceptable). Gates: light per impact bin +-2 %, ring radius +-1 % (muon-rings). The bending direction (sign of the impact shift) is recorded.",
+  "requires": [],
+  "inputs": {
+    "mode": "legacy"
+  },
+  "primary": "mu-",
+  "energy_gev": 20,
+  "zenith_deg": 20,
+  "azimuth_deg": 0,
+  "start": {
+    "mode": "fixed_depth",
+    "depth_gcm2": 135.794,
+    "height_m": 15001.15
+  },
+  "showers": 200,
+  "block_size": 50,
+  "telescopes": {
+    "x_m": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -80,
+      -60,
+      -40,
+      -20,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120,
+      140,
+      160,
+      180,
+      200,
+      220,
+      240
+    ],
+    "y_m": [
+      -80,
+      -60,
+      -40,
+      -20,
+      0,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120,
+      140,
+      160,
+      180,
+      200,
+      220,
+      240,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "z_m": 5.0,
+    "radius_m": 5.0
+  },
+  "reuse": {
+    "n": 1,
+    "radius_m": 0
+  },
+  "overrides": {},
+  "analysis": {
+    "radial_edges_m": [
+      0.0,
+      9.4,
+      19.4,
+      28.8,
+      38.8,
+      48.2,
+      58.2,
+      67.6,
+      77.6,
+      87.0,
+      97.0,
+      106.4,
+      116.4,
+      125.8,
+      135.8,
+      145.2,
+      155.2,
+      164.6,
+      174.6,
+      183.9,
+      193.9,
+      203.3,
+      213.3,
+      222.8,
+      232.8,
+      264.0
+    ],
+    "azimuth_bins": 1
+  },
+  "commands": [
+    {
+      "name": "merge",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "merge",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/merged",
+        "--codes",
+        "c7",
+        "c8"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "compare",
+        "--case",
+        "{case}",
+        "--c7",
+        "{out}/merged/summary.parquet",
+        "--c8",
+        "{out}/merged/summary.parquet",
+        "--ref-code",
+        "c7",
+        "--test-code",
+        "c8",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    },
+    {
+      "name": "muon-rings",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.muon_rings",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/metrics.json",
+        "--append"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "showers_ref",
+      "kind": "exact",
+      "expected": 200,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "showers_test",
+      "kind": "exact",
+      "expected": 200,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "light_per_impact_bin_ratio",
+      "kind": "ratio",
+      "tol": 0.02,
+      "unit": "1"
+    },
+    {
+      "metric": "ring_radius_ratio",
+      "kind": "ratio",
+      "tol": 0.01,
+      "unit": "1"
+    }
+  ],
+  "record": [
+    {
+      "metric": "ring_width_ratio"
+    },
+    {
+      "metric": "impact_x_mean_m"
+    },
+    {
+      "metric": "impact_y_mean_m"
+    }
+  ],
+  "magnetic_field_ut": [
+    -30.909,
+    -23.409
+  ],
+  "arrang_deg": -4.3167,
+  "muon_impact_primary": "mu-"
+}

@@ -154,6 +154,36 @@ def image_info(env: Env, revision: str, code: str) -> dict:
 
 
 # ---- paths and provenance -----------------------------------------------------------
+def site_resolved_inputs(env: Env, revision: str, case: dict) -> Path:
+    """Default resolved inputs of a site case: ``$C8VAL_RAW/<revision>/<case_id>/resolved-inputs.json``.
+
+    Created from the simulation-models checkout (c8val inputs) when missing; written to a
+    temporary name and renamed, so concurrent jobs see a complete file.
+    """
+    path = env.raw / revision / case["id"] / "resolved-inputs.json"
+    if path.exists():
+        return path
+    from . import site_inputs
+
+    inp = case["inputs"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".resolved-inputs.{os.getpid()}.json")
+    rc = site_inputs.main(
+        [
+            "--site",
+            inp["site"],
+            "--model-version",
+            str(inp["model_version"]),
+            "--out",
+            str(tmp),
+        ]
+    )
+    if rc not in (0, 3):
+        raise ExecuteError(f"c8val inputs failed for {case['id']} (exit {rc})")
+    os.replace(tmp, path)
+    return path
+
+
 def block_dir(env: Env, revision: str, case_id: str, code: str, block: int) -> Path:
     return env.raw / revision / case_id / code / f"block-{block:03d}"
 
@@ -325,6 +355,40 @@ def summarize(env: Env, plan_bd: Path, code: str, case_id: str, block: int) -> b
     return rc == 0 and (plan_bd / SUMMARY).exists()
 
 
+def _wants_lightpool(env: Env, case_id: str) -> bool:
+    """Light-pool observables are summarised for cases with ``analysis.lightpool``."""
+    case = load_case(find_case(case_id, env.repo / "cases"))
+    return "lightpool" in case.get("analysis", {})
+
+
+def summarize_lightpool(
+    env: Env, plan_bd: Path, code: str, case_id: str, block: int
+) -> bool:
+    family = "c8" if code == "c8" else "c7"
+    cmd = [
+        sys.executable,
+        "-m",
+        "corsika8_validation",
+        "lightpool",
+        "summarize",
+        "--code",
+        family,
+        "--run-dir",
+        str(plan_bd),
+        "--case",
+        case_id,
+        "--block",
+        str(block),
+        "--out",
+        str(plan_bd),
+    ]
+    pp = str(env.repo / "src") + os.pathsep + os.environ.get("PYTHONPATH", "")
+    rc = subprocess.run(
+        cmd, check=False, env={**os.environ, "PYTHONPATH": pp}
+    ).returncode
+    return rc == 0 and (plan_bd / "lightpool.parquet").exists()
+
+
 def finish(
     env: Env,
     plan: Plan,
@@ -339,6 +403,8 @@ def finish(
     bd = plan.block_dir
     prov = read_provenance(bd) or {}
     ok = exit_code == 0 and summarize(env, bd, plan.code, plan.case_id, plan.block)
+    if ok and _wants_lightpool(env, plan.case_id):
+        ok = summarize_lightpool(env, bd, plan.code, plan.case_id, plan.block)
     prov.update(
         {
             "start_time": start,
@@ -469,6 +535,8 @@ def main(argv: list[str]) -> int:
         case = load_case(find_case(args.case, env.repo / "cases"))
         revision = resolve_revision(env, args.revision)
         resolved = Path(args.resolved_inputs) if args.resolved_inputs else None
+        if resolved is None and case.get("inputs", {}).get("mode") == "site":
+            resolved = site_resolved_inputs(env, revision, case)
         if args.stage == "prepare":
             plan = prepare(
                 case,

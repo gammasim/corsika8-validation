@@ -230,6 +230,51 @@ def c7_phi_deg(arrival_azimuth_deg, rotation_deg=0.0):
     return ((180.0 - float(arrival_azimuth_deg)) % 360.0 + float(rotation_deg)) % 360.0
 
 
+ATMPROF_COLUMNS = (
+    "altitude",
+    "density",
+    "thickness",
+    "refractive_index",
+    "temperature",
+    "pressure",
+    "water_vapor_partial_pressure",
+)
+
+
+def write_atmprof(ecsv_path, out_path):
+    """Write a simulation-models atmospheric profile (ECSV) as a CORSIKA atmprof table.
+
+    Columns: altitude [km], density [g/cm3], thickness [g/cm2], n-1, T [K], p [mbar], pw/p,
+    in the order and units of the ECSV file (which records the sim_telarray atmprof layout).
+    """
+    header = None
+    rows = []
+    for line in Path(ecsv_path).read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = line.split()
+        if header is None:
+            header = fields
+            continue
+        rows.append(fields)
+    if header is None or tuple(header[: len(ATMPROF_COLUMNS)]) != ATMPROF_COLUMNS:
+        raise ValueError(
+            f"unexpected atmospheric profile columns in {ecsv_path}: {header}"
+        )
+    lines = [
+        f"# Atmospheric profile converted from {Path(ecsv_path).name} by corsika8-validation",
+        "#Col. #1          #2           #3            #4        [ #5 ]     [ #6 ]       [ # 7 ]",
+        "# Alt [km]    rho [g/cm^3] thick [g/cm^2]    n-1        T [K]    p [mbar]      pw / p",
+    ]
+    for r in rows:
+        v = [float(x) for x in r[: len(ATMPROF_COLUMNS)]]
+        lines.append(
+            f"{v[0]:10.3f} {v[1]:13.5E} {v[2]:13.5E} {v[3]:13.5E} {v[4]:9.2f} {v[5]:13.5E} {v[6]:13.5E}"
+        )
+    Path(out_path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return Path(out_path)
+
+
 def c8_bz_up_ut(bz_down_ut):
     """Vertical field component with z up (C8 convention) from the C7 downward convention [uT]."""
     return -float(bz_down_ut)
@@ -633,20 +678,19 @@ def _site_items(resolved):
     rot = resolved["arrang_deg"]["value"]
     obs_m = resolved["observation_level_m"]["value"]
     items = {}
+    # C8 c8_air_shower --magnetic-field BX BZ and --arrang take the CORSIKA7 MAGNET and
+    # ARRANG conventions (corsika8-gm branch 202612-corsika8-cherenkov)
     items["magnet"] = _item(
         f"MAGNET {_num(bx)} {_num(bz)}",
-        None,
-        STATUS_UNMATCHED,
-        "C8 cannot set the magnetic field: c8_air_shower.cpp uses a fixed 50 uT along +x "
-        "(MagneticFieldVector{rootCS, 50_uT, 0_T, 0_T}) and has no option for it",
-        [field["bx_north_ut"]["source"], field["bz_down_ut"]["source"]],
+        ["--magnetic-field", _num(bx), _num(bz)],
+        STATUS_MATCHED,
+        source=[field["bx_north_ut"]["source"], field["bz_down_ut"]["source"]],
     )
     items["arrang"] = _item(
         f"ARRANG {_num(rot)}",
-        None,
-        STATUS_UNMATCHED,
-        "C8 has no array rotation option; the field (along +x) and the frame are fixed",
-        [resolved["arrang_deg"]["source"]],
+        ["--arrang", _num(rot)],
+        STATUS_MATCHED,
+        source=[resolved["arrang_deg"]["source"]],
     )
     items["obslev"] = _item(
         f"OBSLEV {_num(obs_m * 100.0)}",
@@ -811,18 +855,11 @@ def _run_items(run):
 
 
 def _phip_item(resolved, azimuth_deg):
-    """PHIP with the geomagnetic alignment; C8 has no alignment correction."""
+    """PHIP with the geomagnetic alignment; C8 --azimuth takes PHIP and subtracts --arrang."""
     rot = resolved["arrang_deg"]["value"]
     phi = c7_phi_deg(azimuth_deg, rot)
-    if rot == 0:
-        return _item(
-            [f"PHIP {_num(phi)} {_num(phi)}"], ["--azimuth", _num(phi)], STATUS_MATCHED
-        )
     return _item(
-        [f"PHIP {_num(phi)} {_num(phi)}"],
-        None,
-        STATUS_UNMATCHED,
-        "C8 has no geomagnetic alignment correction of the azimuth (field fixed along +x)",
+        [f"PHIP {_num(phi)} {_num(phi)}"], ["--azimuth", _num(phi)], STATUS_MATCHED
     )
 
 
@@ -924,10 +961,18 @@ def _check(path, models_dir_override=None):
         models_dir_override or stored["models_dir"],
         layout,
     )
+    # the written atmprof file (path, digest) is not part of the model resolution
+    stored_cmp = dict(stored)
+    if isinstance(stored_cmp.get("atmosphere"), dict):
+        stored_cmp["atmosphere"] = {
+            k: v
+            for k, v in stored_cmp["atmosphere"].items()
+            if k not in ("path", "path_sha256")
+        }
     differing = sorted(
         key
-        for key in set(stored) | set(fresh)
-        if key not in _STRIP_FOR_CHECK and stored.get(key) != fresh.get(key)
+        for key in set(stored_cmp) | set(fresh)
+        if key not in _STRIP_FOR_CHECK and stored_cmp.get(key) != fresh.get(key)
     )
     if differing:
         print(
@@ -979,6 +1024,15 @@ def main(argv=None):
     except SiteInputError as exc:
         print(f"c8val inputs: {exc}", file=sys.stderr)
         return EXIT_ERROR
+    if args.out:
+        # the atmosphere as a CORSIKA atmprof text table next to resolved-inputs.json,
+        # read by C7 (IACT ATMOFILE) and C8 (--atmosphere)
+        atm = resolved["atmosphere"]
+        dat = Path(args.out).resolve().parent / atm["c7_file"]
+        dat.parent.mkdir(parents=True, exist_ok=True)
+        write_atmprof(Path(resolved["models_dir"]) / atm["source"], dat)
+        atm["path"] = str(dat)
+        atm["path_sha256"] = hashlib.sha256(dat.read_bytes()).hexdigest()
     text = json.dumps(resolved, indent=2, sort_keys=True) + "\n"
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")

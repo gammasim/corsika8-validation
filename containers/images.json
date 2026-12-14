@@ -2,22 +2,105 @@
   "comment": "Built with containers/apptainer/build-*.sh. Paths are relative to $C8VAL_IMAGES unless absolute. 'revisions' selects the images of a raw-output revision (c8val execute); 'images' lists keys for case requirements.",
   "revisions": {
     "c8-347765a9": {
-      "c7": {"path": "corsika7-avx2-509b9ffa.sif", "sha256": "1cdef55dcef8a6ee7c8e17e589dc33e5c0f881ffe387c4481b82fcab65e24c58",
-             "source_revisions": {"corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a", "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3", "corsika-opt-patches": "8b516bc33f6a364d9e9dade34b183d551babc144", "variant": "avx2"}},
-      "c7-opt": {"path": "corsika7-avx2-509b9ffa.sif", "sha256": "1cdef55dcef8a6ee7c8e17e589dc33e5c0f881ffe387c4481b82fcab65e24c58",
-             "source_revisions": {"corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a", "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3", "corsika-opt-patches": "8b516bc33f6a364d9e9dade34b183d551babc144", "variant": "avx2"}},
-      "c7-generic": {"path": "corsika7-generic-509b9ffa.sif", "sha256": "2464291ba9bc979529ac72cec590e6eb230780fac324723e600fd7e0da5c9e90",
-             "source_revisions": {"corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a", "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3", "variant": "generic"}},
-      "c8": {"path": "corsika8-dev-347765a9.sif",
-             "source_revisions": {"corsika8": "347765a9", "branch": "202612-corsika8-cherenkov"}}
+      "c7": {
+        "path": "corsika7-avx2-509b9ffa.sif",
+        "sha256": "1cdef55dcef8a6ee7c8e17e589dc33e5c0f881ffe387c4481b82fcab65e24c58",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "corsika-opt-patches": "8b516bc33f6a364d9e9dade34b183d551babc144",
+          "variant": "avx2"
+        }
+      },
+      "c7-opt": {
+        "path": "corsika7-avx2-509b9ffa.sif",
+        "sha256": "1cdef55dcef8a6ee7c8e17e589dc33e5c0f881ffe387c4481b82fcab65e24c58",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "corsika-opt-patches": "8b516bc33f6a364d9e9dade34b183d551babc144",
+          "variant": "avx2"
+        }
+      },
+      "c7-generic": {
+        "path": "corsika7-generic-509b9ffa.sif",
+        "sha256": "2464291ba9bc979529ac72cec590e6eb230780fac324723e600fd7e0da5c9e90",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "variant": "generic"
+        }
+      },
+      "c8": {
+        "path": "corsika8-dev-347765a9.sif",
+        "source_revisions": {
+          "corsika8": "347765a9",
+          "branch": "202612-corsika8-cherenkov"
+        }
+      }
+    },
+    "c8-347765a9-wt7e6a6f84": {
+      "c7": {
+        "path": "corsika7-avx2-509b9ffa.sif",
+        "sha256": "1cdef55dcef8a6ee7c8e17e589dc33e5c0f881ffe387c4481b82fcab65e24c58",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "corsika-opt-patches": "8b516bc33f6a364d9e9dade34b183d551babc144",
+          "variant": "avx2"
+        }
+      },
+      "c7-opt": {
+        "path": "corsika7-avx2-509b9ffa.sif",
+        "sha256": "1cdef55dcef8a6ee7c8e17e589dc33e5c0f881ffe387c4481b82fcab65e24c58",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "corsika-opt-patches": "8b516bc33f6a364d9e9dade34b183d551babc144",
+          "variant": "avx2"
+        }
+      },
+      "c7-generic": {
+        "path": "corsika7-generic-509b9ffa.sif",
+        "sha256": "2464291ba9bc979529ac72cec590e6eb230780fac324723e600fd7e0da5c9e90",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "variant": "generic"
+        }
+      },
+      "c8": {
+        "path": "corsika8-dev-347765a9-wt7e6a6f84.sif",
+        "sha256": "192f3f1d98616b1ca21885378e68a7ef483e7989ed81be9473b30434bf373382",
+        "source_revisions": {
+          "corsika8": "347765a9",
+          "worktree": "wt7e6a6f84: --magnetic-field/--arrang in c8_air_shower.cpp, testCherenkovSegmentReplay.cpp (uncommitted; diff in build/stage-c8-347765a9-wt7e6a6f84/worktree.diff)",
+          "branch": "202612-corsika8-cherenkov"
+        }
+      }
     }
   },
   "images": {
-    "analysis": {"path": "$C8VAL_IMAGES/analysis.sif"},
-    "c7": {"path": "$C8VAL_IMAGES/corsika7-avx2-509b9ffa.sif"},
-    "c7-generic": {"path": "$C8VAL_IMAGES/corsika7-generic-509b9ffa.sif"},
-    "c7-dump": {"path": "$C8VAL_IMAGES/corsika7-dump-911998f6.sif"},
-    "c8": {"path": "$C8VAL_IMAGES/corsika8-dev-347765a9.sif"},
-    "c8-dev": {"path": "$C8VAL_IMAGES/corsika8-dev-347765a9.sif"}
+    "analysis": {
+      "path": "$C8VAL_IMAGES/analysis.sif"
+    },
+    "c7": {
+      "path": "$C8VAL_IMAGES/corsika7-avx2-509b9ffa.sif"
+    },
+    "c7-generic": {
+      "path": "$C8VAL_IMAGES/corsika7-generic-509b9ffa.sif"
+    },
+    "c7-dump": {
+      "path": "$C8VAL_IMAGES/corsika7-dump-911998f6.sif"
+    },
+    "c8": {
+      "path": "$C8VAL_IMAGES/corsika8-dev-347765a9.sif"
+    },
+    "c8-dev": {
+      "path": "$C8VAL_IMAGES/corsika8-dev-347765a9.sif"
+    },
+    "c8-wt": {
+      "path": "$C8VAL_IMAGES/corsika8-dev-347765a9-wt7e6a6f84.sif"
+    }
   }
 }
