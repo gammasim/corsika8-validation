@@ -82,3 +82,58 @@ def test_image_info_rejects_missing_dev_binary(tmp_path):
     _images(env, {"path": "c8.sif", "dev_build": str(tmp_path / "missing")})
     with pytest.raises(ExecuteError):
         image_info(env, "rev", "c8")
+
+
+def test_extra_argv_is_appended_to_c8_apptainer_args(tmp_path):
+    env = _env(tmp_path)
+    _images(env, {"path": "c8.sif", "extra_argv": ["--cher-direction", "arc"]})
+    info = image_info(env, "rev", "c8")
+    assert info["extra_argv"] == ["--cher-direction", "arc"]
+    inputs = _c8_inputs()
+    inputs.argv = [*inputs.argv, *info["extra_argv"]]
+    args = apptainer_args(env, inputs, tmp_path / "bd", "c8.sif")
+    assert args[-6:] == [
+        "c8.sif",
+        "/opt/corsika8/bin/c8_air_shower",
+        "-E",
+        "100",
+        "--cher-direction",
+        "arc",
+    ]
+
+
+def test_extra_argv_absent_gives_empty_list(tmp_path):
+    env = _env(tmp_path)
+    _images(env, {"path": "c8.sif"})
+    assert image_info(env, "rev", "c8")["extra_argv"] == []
+
+
+@pytest.mark.parametrize("value", ["--cher-direction arc", 3, ["--ok", 1]])
+def test_extra_argv_must_be_list_of_str(tmp_path, value):
+    env = _env(tmp_path)
+    _images(env, {"path": "c8.sif", "extra_argv": value})
+    with pytest.raises(ExecuteError):
+        image_info(env, "rev", "c8")
+
+
+def test_extra_argv_rejected_for_c7(tmp_path):
+    env = _env(tmp_path)
+    env.images.mkdir(parents=True, exist_ok=True)
+    (env.images / "c7.sif").write_bytes(b"image")
+    (env.repo / "containers").mkdir(parents=True, exist_ok=True)
+    (env.repo / "containers" / "images.json").write_text(
+        json.dumps(
+            {
+                "revisions": {
+                    "rev": {
+                        "c7": {
+                            "path": "c7.sif",
+                            "extra_argv": ["--cher-direction", "arc"],
+                        }
+                    }
+                }
+            }
+        )
+    )
+    with pytest.raises(ExecuteError):
+        image_info(env, "rev", "c7")

@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .cards import (
@@ -137,6 +137,18 @@ def resolve_revision(env: Env, revision: str | None) -> str:
     return list(images)[-1]  # the newest entry is the last one
 
 
+def _extra_argv(entry: dict, revision: str, code: str) -> list[str]:
+    """C8 arguments appended to every C8 block argv of a revision (``extra_argv``)."""
+    if "extra_argv" not in entry:
+        return []
+    if family_of(code) != "c8":
+        raise ExecuteError(f"extra_argv is only allowed for C8 ({revision}/{code})")
+    extra = entry["extra_argv"]
+    if not isinstance(extra, list) or not all(isinstance(a, str) for a in extra):
+        raise ExecuteError(f"extra_argv of {revision}/{code} must be a list of strings")
+    return list(extra)
+
+
 def image_info(env: Env, revision: str, code: str) -> dict:
     entry = load_images(env).get(revision, {}).get(code, {})
     path = (
@@ -154,6 +166,7 @@ def image_info(env: Env, revision: str, code: str) -> dict:
         "file": str(path),
         "sha256": sha,
         "source_revisions": entry.get("source_revisions", {}),
+        "extra_argv": _extra_argv(entry, revision, code),
     }
     if "dev_build" in entry:
         # a C8 development build (scripts/c8-dev.sh): <dir>/src and <dir>/build are bound over
@@ -273,6 +286,9 @@ def prepare(
         resolved = json.loads(Path(resolved_path).read_text())
     inputs = build_block(case, code, block, resolved=resolved)
     image = image_info(env, revision, code)
+    extra_argv = image["extra_argv"]
+    if extra_argv:
+        inputs = replace(inputs, argv=[*inputs.argv, *extra_argv])
     bd = bd or block_dir(env, revision, case["id"], code, block)
     if bd.exists():
         if is_done(bd):
@@ -309,6 +325,7 @@ def prepare(
         "image": image,
         "binary": inputs.binary,
         "argv": inputs.argv,
+        "extra_argv": extra_argv,
         "card": (
             {
                 "name": C7_CARD_NAME,

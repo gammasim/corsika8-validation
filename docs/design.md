@@ -8,7 +8,7 @@ This file is the contract between the parts of the harness. Change it together w
 - `suites/<suite>.json`: `{"id": ..., "cases": ["../cases/<group>/<case>.json", ...]}`.
 - `fixtures/`: small inputs in Git (segment tables, cards) and `inputs.json`, the manifest of large inputs outside Git (path, sha256, how to make them).
 - `src/corsika8_validation/`: shared code (package `corsika8_validation`, CLI `c8val`).
-- `containers/apptainer/*.def`: images. `containers/images.json` records each built `.sif` (path, sha256, source revisions).
+- `containers/apptainer/*.def`: images. `containers/images.json` records each built `.sif` per revision (`path`, `sha256`, `source_revisions`, optional `dev_build`). An optional `extra_argv` list on a C8 entry is appended to every C8 block argv of that revision (recorded in provenance); C7 entries must not have it.
 - `containers/htcondor/`: submit templates for seed blocks.
 - `tests/`: pytest unit tests (synthetic data only, no CORSIKA run).
 - `reports/`: generated reports (Markdown), one directory per revision.

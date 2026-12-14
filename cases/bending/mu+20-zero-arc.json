@@ -1,0 +1,233 @@
+{
+  "id": "bending.mu+20-zero-arc",
+  "name": "mu+ 20 GeV bending, zero field, C8 arc direction interpolation",
+  "stage": 2,
+  "kind": "shower",
+  "description": "Same as bending.mu+20-zero (default C8 max deflection 0.2 rad) with C8 --cher-direction arc (circular-arc direction interpolation within emission sub-steps). C7 blocks are reused from bending.mu+20-zero.",
+  "requires": [],
+  "inputs": {
+    "mode": "legacy"
+  },
+  "primary": "mu+",
+  "energy_gev": 20,
+  "zenith_deg": 20,
+  "azimuth_deg": 0,
+  "start": {
+    "mode": "fixed_depth",
+    "depth_gcm2": 135.794,
+    "height_m": 15001.15
+  },
+  "showers": 200,
+  "block_size": 50,
+  "telescopes": {
+    "x_m": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -80,
+      -60,
+      -40,
+      -20,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120,
+      140,
+      160,
+      180,
+      200,
+      220,
+      240
+    ],
+    "y_m": [
+      -80,
+      -60,
+      -40,
+      -20,
+      0,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120,
+      140,
+      160,
+      180,
+      200,
+      220,
+      240,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "z_m": 5.0,
+    "radius_m": 5.0
+  },
+  "reuse": {
+    "n": 1,
+    "radius_m": 0
+  },
+  "overrides": {
+    "c8": {
+      "cher_direction": "arc"
+    }
+  },
+  "analysis": {
+    "radial_edges_m": [
+      0.0,
+      9.4,
+      19.4,
+      28.8,
+      38.8,
+      48.2,
+      58.2,
+      67.6,
+      77.6,
+      87.0,
+      97.0,
+      106.4,
+      116.4,
+      125.8,
+      135.8,
+      145.2,
+      155.2,
+      164.6,
+      174.6,
+      183.9,
+      193.9,
+      203.3,
+      213.3,
+      222.8,
+      232.8,
+      264.0
+    ],
+    "azimuth_bins": 1
+  },
+  "commands": [
+    {
+      "name": "merge",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "merge",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/merged",
+        "--codes",
+        "c7",
+        "c8"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "compare",
+        "--case",
+        "{case}",
+        "--c7",
+        "{out}/merged/summary.parquet",
+        "--c8",
+        "{out}/merged/summary.parquet",
+        "--ref-code",
+        "c7",
+        "--test-code",
+        "c8",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    },
+    {
+      "name": "muon-rings",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.muon_rings",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/metrics.json",
+        "--append"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "showers_ref",
+      "kind": "exact",
+      "expected": 200,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "showers_test",
+      "kind": "exact",
+      "expected": 200,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "light_per_impact_bin_ratio",
+      "kind": "ratio",
+      "tol": 0.02,
+      "unit": "1"
+    },
+    {
+      "metric": "ring_radius_ratio",
+      "kind": "ratio",
+      "tol": 0.01,
+      "unit": "1"
+    }
+  ],
+  "record": [
+    {
+      "metric": "ring_width_ratio"
+    },
+    {
+      "metric": "impact_x_mean_m"
+    },
+    {
+      "metric": "impact_y_mean_m"
+    }
+  ],
+  "magnetic_field_ut": [
+    0.001,
+    0.0
+  ],
+  "arrang_deg": 0.0,
+  "muon_impact_primary": "mu+"
+}
