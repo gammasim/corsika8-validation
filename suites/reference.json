@@ -1,0 +1,9 @@
+{
+  "id": "reference",
+  "cases": [
+    "../cases/reference/smoke-g100-z20.json",
+    "../cases/reference/legacy-g100-z20.json",
+    "../cases/reference/c7build-g100-z20.json",
+    "../cases/reference/c7build-g1000-z20.json"
+  ]
+}

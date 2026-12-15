@@ -1,0 +1,64 @@
+{
+  "id": "ctao.sign-az180-arrang0",
+  "name": "CTAO sign check: gamma 100 GeV, 20 deg, azimuth 180, ARRANG 0",
+  "stage": 3,
+  "kind": "shower",
+  "description": "Sign and time-origin check of array offsets (MAGNET 50 0, as the legacy cases). Telescopes at +x, -x, +y, -y, 100 m; C7 ARRANG and C8 --arrang convention; compare the telescope at +x with the same side in both codes.",
+  "requires": [],
+  "inputs": {
+    "mode": "legacy"
+  },
+  "primary": "gamma",
+  "energy_gev": 100,
+  "zenith_deg": 20,
+  "azimuth_deg": 180,
+  "start": {
+    "mode": "fixed_depth",
+    "depth_gcm2": 135.794,
+    "height_m": 15001.15
+  },
+  "showers": 32,
+  "block_size": 8,
+  "telescopes": {
+    "x_m": [
+      100,
+      -100,
+      0,
+      0
+    ],
+    "y_m": [
+      0,
+      0,
+      100,
+      -100
+    ],
+    "z_m": 12.0,
+    "radius_m": 10.0
+  },
+  "reuse": {
+    "n": 1,
+    "radius_m": 0
+  },
+  "magnetic_field_ut": [
+    50.0,
+    0.0
+  ],
+  "arrang_deg": 0,
+  "overrides": {},
+  "analysis": {
+    "radial_edges_m": [
+      0,
+      10,
+      30,
+      50,
+      70,
+      90,
+      110,
+      130
+    ],
+    "azimuth_bins": 4
+  },
+  "commands": [],
+  "gates": [],
+  "record": []
+}

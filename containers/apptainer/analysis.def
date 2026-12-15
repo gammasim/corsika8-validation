@@ -1,0 +1,13 @@
+Bootstrap: docker
+From: python:3.14-slim-trixie
+
+# Analysis image: Python readers, comparisons and tests. No CORSIKA inside.
+# Versions resolved at build time are recorded in /opt/pip-freeze.txt.
+%post
+    apt-get update && apt-get install -y --no-install-recommends gcc g++ && rm -rf /var/lib/apt/lists/*
+    pip install --no-cache-dir "numpy>=2.3,<3" "scipy>=1.16" "pyarrow>=21" "pyyaml>=6.0.3" \
+        "eventio>=1.16" "pytest>=8" "matplotlib>=3.10"
+    pip freeze > /opt/pip-freeze.txt
+
+%labels
+    org.gammasim.corsika8-validation.image analysis

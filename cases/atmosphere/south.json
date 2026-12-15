@@ -1,0 +1,111 @@
+{
+  "id": "atmosphere.south",
+  "name": "Atmosphere and propagation in isolation: South site profile",
+  "stage": 2,
+  "kind": "replay",
+  "description": "Deterministic atmosphere and refraction check (plan section 2a) for the South site atmospheric profile at 2147 m (no C7 5-layer fit log available).",
+  "requires": [],
+  "segments": "none (atmosphere check, no segment table)",
+  "emitters": [
+    "c8",
+    "reference"
+  ],
+  "commands": [
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "atmosphere",
+        "--c8-dir",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/results/atmosphere/c8/south",
+        "--atmprof",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/scratch/site-south/atmospheric_profile-1.0.0.dat",
+        "--obslev",
+        "2147",
+        "--out",
+        "{out}"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "n1_reldiff_max",
+      "kind": "difference",
+      "tol": 1e-05,
+      "unit": "1"
+    },
+    {
+      "metric": "n1_rows_absdiff_max",
+      "kind": "difference",
+      "tol": 1e-12,
+      "unit": "1"
+    },
+    {
+      "metric": "x_reldiff_max_above_2km",
+      "kind": "difference",
+      "tol": 0.005,
+      "unit": "1"
+    },
+    {
+      "metric": "refraction_dx_absdiff_max_m",
+      "kind": "difference",
+      "tol": 0.01,
+      "unit": "m"
+    },
+    {
+      "metric": "refraction_dt_absdiff_max_ns",
+      "kind": "difference",
+      "tol": 0.01,
+      "unit": "ns"
+    }
+  ],
+  "record": [
+    {
+      "metric": "n1_interp_residual_max"
+    },
+    {
+      "metric": "rho_reldiff_max_above_2km"
+    },
+    {
+      "metric": "slant_planar_vs_spherical"
+    },
+    {
+      "metric": "slant_c8_vs_spherical_ref"
+    },
+    {
+      "metric": "height_gap_max_m"
+    },
+    {
+      "metric": "dn1_from_height_gap"
+    },
+    {
+      "metric": "refraction_vs_raytracer_dx_max_m"
+    },
+    {
+      "metric": "refraction_vs_raytracer_dt_max_ns"
+    },
+    {
+      "metric": "refraction_c7_vs_raytracer_dx_max_m"
+    },
+    {
+      "metric": "refraction_c7_vs_raytracer_dt_max_ns"
+    },
+    {
+      "metric": "straight_offset_max_m"
+    },
+    {
+      "metric": "table_x_vs_rho_integral_reldiff_max"
+    },
+    {
+      "metric": "table_x_vs_rho_integral_absdiff_max_gcm2"
+    },
+    {
+      "metric": "table_x_vs_rho_spline_reldiff_max"
+    },
+    {
+      "metric": "slant_obslev_table_column_minus_c8_gcm2"
+    }
+  ]
+}

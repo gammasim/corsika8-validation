@@ -1,0 +1,42 @@
+Bootstrap: docker
+From: almalinux:9.6
+
+# CORSIKA7 validation image (port of simulation-containers/packages/corsika7/Dockerfile),
+# one CTAO configuration (EPOS + UrQMD, flat). Sources staged by build-corsika7.sh under {{ STAGE }}.
+# VARIANT: generic (-O3), avx2 (CERENKOPT/VLIBM optimisation patches) or dump (generic + CERENK dump patch).
+# Run layout: /opt/corsika7/bin/corsika with NUCNUCCS beside it; interaction tables bound at /tables.
+
+%files
+    {{ STAGE }}/src /workdir/src
+
+%post
+    set -eu
+    dnf install -y --setopt=tsflags=nodocs automake diffutils csh gcc gcc-c++ gcc-gfortran libtool m4 patch make tar gzip perl
+    dnf clean all
+    cd /workdir/src && tar -xzf autoconf-2.71.tar.gz && cd autoconf-2.71 && ./configure --prefix=/usr && make && make install
+    cd /workdir/src/corsika7
+    cp -v ../config.h include/config.h
+    BASE_FLAGS="-g -O3"
+    if [ "{{ VARIANT }}" = avx2 ]; then
+        ./corsika_opt_patching.sh && autoreconf
+        BASE_FLAGS="-g -DCERENKOPT -DVLIBM -O3 -mavx2 -DVECTOR_SIZE=8 -DVECTOR_LENGTH=8"
+        printf '#define __CERENKOPT__ 1\n#define __VLIBM__ 1\n#define __CACHE_CERENKOPT__\n#define __CACHE_VLIBM__\n' >> include/config.h
+    fi
+    if [ "{{ VARIANT }}" = dump ]; then patch -p1 < ../c7-cerenk-dump.patch; fi
+    export MAKEFLAGS="-j{{ JOBS }}" CFLAGS="$BASE_FLAGS -std=c99" CXXFLAGS="$BASE_FLAGS -std=c99" \
+        FFLAGS="$BASE_FLAGS -ffixed-line-length-132 -fno-automatic -frecord-marker=4 -std=legacy"
+    CORSIKA_USER_COMP=1 ./coconut --expert --without-root --without-COASTUSERLIB --without-conex < /dev/null
+    set -- ./run/corsika*Linux_*
+    test "$#" -eq 1 && test -x "$1"
+    mkdir -p /opt/corsika7/bin
+    cp -v "$1" /opt/corsika7/bin/corsika
+    cp -v run/NUCNUCCS /opt/corsika7/bin/
+    cp -v bernlohr/atmprof*.dat /opt/corsika7/bin/ 2>/dev/null || true
+    { echo "variant: \"{{ VARIANT }}\""; cat ../revisions.txt; echo "flags: \"$BASE_FLAGS\""; } > /opt/corsika7/build_opts.yml
+    rm -rf /workdir/src
+
+%environment
+    export PATH=/opt/corsika7/bin:$PATH
+
+%labels
+    org.gammasim.corsika8-validation.image corsika7

@@ -1,0 +1,159 @@
+{
+  "id": "field.arrang90-mu20",
+  "name": "ARRANG sign: mu- 20 GeV, MAGNET 50 0, ARRANG 90 deg",
+  "stage": 3,
+  "kind": "shower",
+  "description": "Geomagnetic deflection direction in the array frame. With ARRANG 0 the 20 GeV mu- impact is at y = +66 m (level2-results.md); ARRANG 90 rotates it to x = +66 m (C7: x' = x cos a + y sin a, y' = y cos a - x sin a). Both codes must agree on the light peak position (density per telescope, record).",
+  "requires": [],
+  "inputs": {
+    "mode": "legacy"
+  },
+  "primary": "mu-",
+  "energy_gev": 20,
+  "zenith_deg": 0,
+  "azimuth_deg": 0,
+  "start": {
+    "mode": "fixed_depth",
+    "depth_gcm2": 135.794,
+    "height_m": 15001.15
+  },
+  "showers": 50,
+  "block_size": 50,
+  "telescopes": {
+    "x_m": [
+      -120,
+      -100,
+      -80,
+      -60,
+      -40,
+      -20,
+      0,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "y_m": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -120,
+      -100,
+      -80,
+      -60,
+      -40,
+      -20,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120
+    ],
+    "z_m": 5.0,
+    "radius_m": 5.0
+  },
+  "reuse": {
+    "n": 1,
+    "radius_m": 0
+  },
+  "magnetic_field_ut": [
+    50.0,
+    0.0
+  ],
+  "arrang_deg": 90.0,
+  "overrides": {},
+  "analysis": {
+    "radial_edges_m": [
+      0,
+      10,
+      30,
+      50,
+      70,
+      90,
+      110,
+      130
+    ],
+    "azimuth_bins": 4
+  },
+  "commands": [
+    {
+      "name": "merge",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "merge",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/merged",
+        "--codes",
+        "c7",
+        "c8"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "compare",
+        "--case",
+        "{case}",
+        "--c7",
+        "{out}/merged/summary.parquet",
+        "--c8",
+        "{out}/merged/summary.parquet",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "showers_ref",
+      "kind": "exact",
+      "expected": 50,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "showers_test",
+      "kind": "exact",
+      "expected": 50,
+      "tol": 0,
+      "unit": "showers"
+    }
+  ],
+  "record": [
+    {
+      "metric": "density_ratio"
+    }
+  ]
+}

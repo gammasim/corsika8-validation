@@ -1,0 +1,141 @@
+{
+  "id": "reference.c7build-g1000-z20",
+  "name": "C7 7.8050 optimised (AVX2) against generic build, gamma 1000 GeV, 20 deg",
+  "stage": 1,
+  "kind": "shower",
+  "description": "Decides whether the optimised production build may replace the generic build for the grid. Both builds run with the same seeds, so they are compared shower by shower (paired). Assumption (plan gives no tolerance): largest per-telescope density difference 1 %, largest mean-time difference 0.05 ns. Reference code c7-generic, test code c7 (AVX2). Unpaired ratios are recorded only.",
+  "requires": [],
+  "inputs": {
+    "mode": "legacy"
+  },
+  "primary": "gamma",
+  "energy_gev": 1000,
+  "zenith_deg": 20,
+  "azimuth_deg": 0,
+  "start": {
+    "mode": "fixed_height",
+    "height_m": 25000
+  },
+  "showers": 200,
+  "block_size": 20,
+  "telescopes": {
+    "x_m": [
+      0,
+      50,
+      100,
+      150,
+      200,
+      300,
+      -100
+    ],
+    "y_m": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "z_m": 12.5,
+    "radius_m": 12.5
+  },
+  "reuse": {
+    "n": 1,
+    "radius_m": 0
+  },
+  "overrides": {},
+  "analysis": {
+    "radial_edges_m": [
+      0.0,
+      23.5,
+      70.5,
+      117.5,
+      164.4,
+      234.9,
+      310.1
+    ],
+    "azimuth_bins": 1
+  },
+  "commands": [
+    {
+      "name": "merge",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "merge",
+        "--case",
+        "{case}",
+        "--out",
+        "{out}/merged",
+        "--codes",
+        "c7-generic",
+        "c7"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation",
+        "compare",
+        "--case",
+        "{case}",
+        "--c7",
+        "{out}/merged/summary.parquet",
+        "--c8",
+        "{out}/merged/summary.parquet",
+        "--ref-code",
+        "c7-generic",
+        "--test-code",
+        "c7",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "showers_ref",
+      "kind": "exact",
+      "expected": 200,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "showers_test",
+      "kind": "exact",
+      "expected": 200,
+      "tol": 0,
+      "unit": "showers"
+    },
+    {
+      "metric": "paired_density_rel_diff_max",
+      "kind": "difference",
+      "tol": 0.01,
+      "unit": "1"
+    },
+    {
+      "metric": "paired_t_mean_absdiff_max_ns",
+      "kind": "difference",
+      "tol": 0.05,
+      "unit": "ns"
+    }
+  ],
+  "record": [
+    {
+      "metric": "density_ratio"
+    },
+    {
+      "metric": "t_mean_diff_ns"
+    },
+    {
+      "metric": "light_ratio"
+    },
+    {
+      "metric": "xmax_diff_gcm2"
+    }
+  ]
+}

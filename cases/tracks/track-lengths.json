@@ -1,0 +1,49 @@
+{
+  "id": "tracks.track-lengths",
+  "name": "Photon-weighted track-length histograms, C7 against C8 (gamma 100 GeV, 20 deg)",
+  "stage": 2,
+  "kind": "tracks",
+  "description": "Fig. 4.4 style histograms of emitting segment length by particle type, depth (atmprof X(h)) and energy. C7: one shower, emission-table photons as weights. C8: 5 showers from the all-sky single-observer segment dump (every emitting step; the cone filter accepts all steps), weights are Frank-Tamm yield times path length (no C8 emission table). Weights and counts are per shower. Recorded only. The earlier 7-telescope cone-filtered dump (fixtures/c8segdump/gamma100-z20) is a secondary comparison only.",
+  "requires": [],
+  "commands": [
+    {
+      "name": "track-lengths",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "track-lengths",
+        "--c7-segments",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/results/replay/replay.reference-vs-c7dump-gamma100/segments/segments.csv",
+        "--c7-emission",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/results/replay/replay.reference-vs-c7dump-gamma100/segments/emission-c7.csv",
+        "--c8-segments",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/fixtures/c8segdump/gamma100-z20-allsky/segments.csv",
+        "--c7-showers",
+        "1",
+        "--c8-showers",
+        "5",
+        "--atmprof",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/fixtures/c7dump/gamma100/atmprof1.dat",
+        "--out",
+        "{out}/metrics.json",
+        "--parquet",
+        "{out}/track-lengths.parquet",
+        "--plot",
+        "{out}/track-lengths.png"
+      ]
+    }
+  ],
+  "gates": [],
+  "record": [
+    {
+      "metric": "track_length_mean_m"
+    },
+    {
+      "metric": "segments_per_shower"
+    },
+    {
+      "metric": "photons_per_shower"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "id": "tracks.yield-threshold",
+  "name": "Yield and threshold on single tracks (e+-, mu+-, p at 2, 10, 20 km)",
+  "stage": 2,
+  "kind": "tracks",
+  "description": "Synthetic straight tracks of 0.1 m, vertical, constant energy, at 2, 10 and 20 km, energies at 0.9, 0.99, 1.01, 1.1, 2 and 10 times the threshold energy (n from the atmprof1 n-1 column, log-linear in height). Photons per metre and cos theta_c against the analytic Frank-Tamm yield (alpha = 1/137.0359991, band 240-1000 nm). Gate: relative yield <= 1e-4 for segments away from threshold, where sin^2 theta_c > 10 (m/E)^2 (assumption, see frank_tamm.threshold_scale). The Python reference is the emitter; a C8 replay of the same table is the next step.",
+  "requires": [],
+  "tables": {
+    "atmprof": "/lustre/fs24/group/cta/users/maierg/corsika8/fixtures/c7dump/gamma100/atmprof1.dat"
+  },
+  "commands": [
+    {
+      "name": "synth",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "synth",
+        "--atmprof",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/fixtures/c7dump/gamma100/atmprof1.dat",
+        "--out",
+        "{out}/tables",
+        "--plot"
+      ]
+    },
+    {
+      "name": "reference",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "reference",
+        "--segments",
+        "{out}/tables/yield-threshold.csv",
+        "--out",
+        "{out}/tables/yield-threshold-emission-reference.csv"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "compare-yield",
+        "--segments",
+        "{out}/tables/yield-threshold.csv",
+        "--emission",
+        "{out}/tables/yield-threshold-emission-reference.csv",
+        "--out",
+        "{out}/metrics.json",
+        "--details",
+        "{out}/yield-details.parquet"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "yield_rel_diff_max",
+      "kind": "difference",
+      "tol": 0.0001,
+      "unit": "1",
+      "select": {
+        "class": "away"
+      }
+    }
+  ],
+  "record": [
+    {
+      "metric": "yield_rel_diff_max",
+      "bin": {
+        "class": "near_threshold"
+      }
+    },
+    {
+      "metric": "cos_theta_absdiff_max"
+    },
+    {
+      "metric": "segments"
+    }
+  ]
+}

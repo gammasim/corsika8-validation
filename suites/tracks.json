@@ -1,0 +1,10 @@
+{
+  "id": "tracks",
+  "cases": [
+    "../cases/tracks/yield-threshold.json",
+    "../cases/tracks/step-split.json",
+    "../cases/tracks/track-lengths.json",
+    "../cases/tracks/filter-identity.json",
+    "../cases/tracks/full-replay.json"
+  ]
+}

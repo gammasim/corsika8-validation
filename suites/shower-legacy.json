@@ -1,0 +1,14 @@
+{
+  "id": "shower-legacy",
+  "cases": [
+    "../cases/shower/legacy-z20-e100.json",
+    "../cases/shower/legacy-z20-mu8.json",
+    "../cases/shower/legacy-z20-mu20.json",
+    "../cases/shower/legacy-z20-mu100.json",
+    "../cases/shower/legacy-z20-p1000.json",
+    "../cases/shower/legacy-z20-p10000.json",
+    "../cases/shower/legacy-z40-az0-g100.json",
+    "../cases/shower/legacy-z60-az0-g100.json",
+    "../cases/shower/legacy-z20-az180-g100.json"
+  ]
+}

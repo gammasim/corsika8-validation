@@ -1,0 +1,38 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [ "setuptools>=75" ]
+
+[project]
+name = "corsika8-validation"
+version = "0.1.0"
+description = "Validation of CORSIKA8 Cherenkov light against CORSIKA7"
+requires-python = ">=3.14"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+]
+dependencies = [ "eventio>=1.13", "matplotlib>=3.10", "numpy>=1.26", "pyarrow>=15", "pyyaml>=6", "scipy>=1.11" ]
+optional-dependencies.dev = [ "pytest>=8", "towncrier>=24" ]
+scripts.c8val = "corsika8_validation.cli:main"
+
+[tool.setuptools]
+packages.find.where = [ "src" ]
+
+[tool.pytest]
+ini_options.testpaths = [ "tests" ]
+ini_options.pythonpath = [ "src" ]
+ini_options.addopts = "-ra"
+
+[tool.towncrier]
+directory = "docs/changes"
+filename = "CHANGELOG.md"
+start_string = "<!-- towncrier release notes start -->\n"
+title_format = "## [{version}] - {project_date}"
+issue_format = "#{issue}"
+underlines = [ "", "", "" ]
+type = [
+  { directory = "feature", name = "Added", showcontent = true },
+  { directory = "bugfix", name = "Fixed", showcontent = true },
+  { directory = "maintenance", name = "Maintenance", showcontent = true },
+]

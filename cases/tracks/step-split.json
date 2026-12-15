@@ -1,0 +1,145 @@
+{
+  "id": "tracks.step-split",
+  "name": "Step-split invariance: one 0.5 m mu+ track (20 GeV, 10 km, 20 deg) cut into 1, 2, 10, 100 segments",
+  "stage": 2,
+  "kind": "tracks",
+  "description": "Total photon yield and photon-weighted ground ring radius (straight projection of each bunch to the observation plane, distance from the track's own ground impact) must not change with the number of segments: gates 1e-3 relative (plan 2b).",
+  "requires": [],
+  "commands": [
+    {
+      "name": "split",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "split",
+        "--atmprof",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/fixtures/c7dump/gamma100/atmprof1.dat",
+        "--out",
+        "{out}/tables",
+        "--splits",
+        "1",
+        "2",
+        "10",
+        "100",
+        "--particle",
+        "mu+",
+        "--energy-gev",
+        "20",
+        "--height-m",
+        "10000",
+        "--zenith-deg",
+        "20",
+        "--total-m",
+        "0.5"
+      ]
+    },
+    {
+      "name": "reference-1",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "reference",
+        "--segments",
+        "{out}/tables/split-1.csv",
+        "--out",
+        "{out}/tables/split-1-emission-reference.csv"
+      ]
+    },
+    {
+      "name": "reference-2",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "reference",
+        "--segments",
+        "{out}/tables/split-2.csv",
+        "--out",
+        "{out}/tables/split-2-emission-reference.csv"
+      ]
+    },
+    {
+      "name": "reference-10",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "reference",
+        "--segments",
+        "{out}/tables/split-10.csv",
+        "--out",
+        "{out}/tables/split-10-emission-reference.csv"
+      ]
+    },
+    {
+      "name": "reference-100",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "reference",
+        "--segments",
+        "{out}/tables/split-100.csv",
+        "--out",
+        "{out}/tables/split-100-emission-reference.csv"
+      ]
+    },
+    {
+      "name": "compare",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "compare-split",
+        "--split",
+        "1",
+        "{out}/tables/split-1.csv",
+        "{out}/tables/split-1-emission-reference.csv",
+        "--split",
+        "2",
+        "{out}/tables/split-2.csv",
+        "{out}/tables/split-2-emission-reference.csv",
+        "--split",
+        "10",
+        "{out}/tables/split-10.csv",
+        "{out}/tables/split-10-emission-reference.csv",
+        "--split",
+        "100",
+        "{out}/tables/split-100.csv",
+        "{out}/tables/split-100-emission-reference.csv",
+        "--out",
+        "{out}/metrics.json",
+        "--label",
+        "reference",
+        "--plot",
+        "{out}/split-invariance.png",
+        "--parquet",
+        "{out}/split-series.parquet"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "yield_rel_change",
+      "kind": "difference",
+      "tol": 0.001,
+      "unit": "1"
+    },
+    {
+      "metric": "ring_radius_rel_change",
+      "kind": "difference",
+      "tol": 0.001,
+      "unit": "1"
+    }
+  ],
+  "record": [
+    {
+      "metric": "yield_total"
+    },
+    {
+      "metric": "ring_radius_m"
+    }
+  ]
+}

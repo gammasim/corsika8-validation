@@ -1,0 +1,46 @@
+{
+  "id": "tracks.full-replay",
+  "name": "Full-shower replay: C7 dump shower through the C8 emitter, propagator and observers (gamma 100 GeV, 20 deg)",
+  "stage": 2,
+  "kind": "tracks",
+  "description": "Per telescope density (+-1 %) and photon-weighted mean time (+-0.05 ns) of C8 light from the C7 dump shower against its own C7 IACT output (plan 2b; Baack 6.3.2). Bunch-level bootstrap (one shower). C7 time zero: FIXHEI, no shift. Needs results/full-replay/gamma100/light-replay.csv (not yet produced).",
+  "requires": [],
+  "commands": [
+    {
+      "name": "full-replay",
+      "argv": [
+        "{python}",
+        "-m",
+        "corsika8_validation.tracks",
+        "full-replay",
+        "--light",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/results/full-replay/gamma100/light-replay.csv",
+        "--iact",
+        "/lustre/fs24/group/cta/users/maierg/corsika8/fixtures/c7dump/gamma100/gamma100.iact",
+        "--zenith-deg",
+        "20",
+        "--azimuth-deg",
+        "0",
+        "--c7-shift-ns",
+        "0",
+        "--out",
+        "{out}/metrics.json"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "metric": "density_ratio",
+      "kind": "ratio",
+      "tol": 0.01,
+      "unit": "1"
+    },
+    {
+      "metric": "t_mean_diff_ns",
+      "kind": "difference",
+      "tol": 0.05,
+      "unit": "ns"
+    }
+  ],
+  "record": []
+}

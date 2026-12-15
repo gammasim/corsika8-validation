@@ -1,0 +1,22 @@
+{
+  "comment": "Large inputs outside Git. Paths expand environment variables; C8VAL_FIXTURES defaults to /lustre/fs24/group/cta/users/maierg/corsika8/fixtures (scripts/in-analysis.sh).",
+  "inputs": {
+    "c7dump-gamma100": {
+      "path": "$C8VAL_FIXTURES/c7dump/gamma100.cerdump.txt",
+      "sha256": "b5152855654c927d0801b23c5c4ebfc79c8bde69a00b982b6590de1012257de5",
+      "make": "scripts/run-c7-dump.sh ../project-notes/projects/cta/202612/corsika8-cherenkov/inputs/c7-level1-gamma100.inp gamma100",
+      "image": "corsika7-dump-911998f6.sif (sha256 3b14c6f492b2e728193bb2ad074757271ebc1bf74926a048df76b56e177cf58b)"
+    },
+    "c7dump-proton1000": {
+      "path": "$C8VAL_FIXTURES/c7dump/proton1000.cerdump.txt",
+      "sha256": "844ffdc73312551f86fc0716f68331cc0539f1feac74125d2d39432f6796adf1",
+      "make": "scripts/run-c7-dump.sh ../project-notes/projects/cta/202612/corsika8-cherenkov/inputs/c7-level1-proton1000.inp proton1000",
+      "image": "corsika7-dump-911998f6.sif (sha256 3b14c6f492b2e728193bb2ad074757271ebc1bf74926a048df76b56e177cf58b)"
+    },
+    "c8-segment-replay": {
+      "path": "$C8VAL_FIXTURES/c8replay",
+      "make": "scripts/run-c8-replay.sh SEGMENTS OUT [atmprof1.dat] for synthetic.csv (no atmprof) and the converted gamma100/proton1000 segment tables (corsika7/bernlohr/atmprof1.dat); files <sample>-emission-c8.csv",
+      "code": "corsika8-gm 202612-corsika8-cherenkov 347765a9 + tests/modules/testCherenkovSegmentReplay.cpp (uncommitted)"
+    }
+  }
+}
