@@ -158,6 +158,49 @@
           "branch": "202612-corsika8-cherenkov"
         }
       }
+    },
+    "c8-0c93ff0f-arc": {
+      "c7": {
+        "path": "corsika7-avx2-509b9ffa.sif",
+        "sha256": "1cdef55dcef8a6ee7c8e17e589dc33e5c0f881ffe387c4481b82fcab65e24c58",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "corsika-opt-patches": "8b516bc33f6a364d9e9dade34b183d551babc144",
+          "variant": "avx2"
+        }
+      },
+      "c7-opt": {
+        "path": "corsika7-avx2-509b9ffa.sif",
+        "sha256": "1cdef55dcef8a6ee7c8e17e589dc33e5c0f881ffe387c4481b82fcab65e24c58",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "corsika-opt-patches": "8b516bc33f6a364d9e9dade34b183d551babc144",
+          "variant": "avx2"
+        }
+      },
+      "c7-generic": {
+        "path": "corsika7-generic-509b9ffa.sif",
+        "sha256": "2464291ba9bc979529ac72cec590e6eb230780fac324723e600fd7e0da5c9e90",
+        "source_revisions": {
+          "corsika7": "509b9ffaf1c1a2d88a4d9eeb298099e764d41b2a",
+          "corsika7-config": "47e6d1f35310a9b32ba838f0c247609da2e619b3",
+          "variant": "generic"
+        }
+      },
+      "c8": {
+        "path": "corsika8-dev-0c93ff0f.sif",
+        "sha256": "7004c09e4ce08ecb1c3aea05614e871ffc99b42380d54b450d98fed4a83cc3b6",
+        "source_revisions": {
+          "corsika8": "0c93ff0f",
+          "branch": "202612-corsika8-cherenkov"
+        },
+        "extra_argv": [
+          "--cher-direction",
+          "arc"
+        ]
+      }
     }
   },
   "images": {
@@ -184,6 +227,9 @@
     },
     "c8-ee434338": {
       "path": "$C8VAL_IMAGES/corsika8-dev-ee434338.sif"
+    },
+    "c8-0c93ff0f": {
+      "path": "$C8VAL_IMAGES/corsika8-dev-0c93ff0f.sif"
     }
   }
 }
